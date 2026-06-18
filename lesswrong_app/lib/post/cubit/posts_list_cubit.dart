@@ -10,6 +10,15 @@ class PostsListCubit extends Cubit<PostsListState> {
   final PostRepository _repository;
   static const _pageSize = 10;
 
+  String? get _viewString {
+    return switch (state.activeView) {
+      PostsView.enriched => null,
+      PostsView.latest => 'new',
+      PostsView.curated => 'curated',
+      PostsView.top => 'top',
+    };
+  }
+
   Future<void> fetchPosts() async {
     emit(state.copyWith(status: PostsListStatus.loading));
     try {
@@ -17,6 +26,7 @@ class PostsListCubit extends Cubit<PostsListState> {
       final page = await _repository.fetchPosts(
         limit: _pageSize,
         searchQuery: query,
+        view: query != null ? null : _viewString,
       );
       emit(
         state.copyWith(
@@ -39,6 +49,7 @@ class PostsListCubit extends Cubit<PostsListState> {
         limit: _pageSize,
         offset: state.posts.length,
         searchQuery: query,
+        view: query != null ? null : _viewString,
       );
       emit(
         state.copyWith(
@@ -65,5 +76,18 @@ class PostsListCubit extends Cubit<PostsListState> {
 
   void setMinComments(int minComments) {
     emit(state.copyWith(minComments: minComments));
+  }
+
+  Future<void> setView(PostsView view) async {
+    if (view == state.activeView) return;
+    emit(
+      state.copyWith(
+        activeView: view,
+        posts: [],
+        totalCount: 0,
+        searchQuery: '',
+      ),
+    );
+    await fetchPosts();
   }
 }

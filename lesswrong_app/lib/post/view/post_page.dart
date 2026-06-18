@@ -14,21 +14,28 @@ import 'package:lesswrong_app/post/repository/post_repository.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 const _fontFamily = 'ETBookRoman';
-const _bodyColor = Color(0xFF333333);
-const _mutedColor = Color(0xFF727272);
 const _accentColor = Color(0xFF588F27);
-const _borderColor = Color(0xFFE0E0E0);
 
-Map<String, Style> _htmlStyle({
+Map<String, Style> _htmlStyle(
+  BuildContext context, {
   double fontSize = 17,
   double lineHeight = 1.7,
 }) {
+  final isDark = Theme.of(context).brightness == Brightness.dark;
+  final bodyColor =
+      isDark ? const Color(0xFFDDDDDD) : const Color(0xFF333333);
+  final borderColor =
+      isDark ? const Color(0xFF333333) : const Color(0xFFE0E0E0);
+  final headingColor = isDark ? Colors.white : Colors.black;
+  final blockquoteColor =
+      isDark ? const Color(0xFFBBBBBB) : const Color(0xFF555555);
+
   return {
     'body': Style(
       fontFamily: _fontFamily,
       fontSize: FontSize(fontSize),
       lineHeight: LineHeight(lineHeight),
-      color: _bodyColor,
+      color: bodyColor,
       margin: Margins.zero,
       padding: HtmlPaddings.zero,
     ),
@@ -37,17 +44,17 @@ Map<String, Style> _htmlStyle({
       textDecoration: TextDecoration.none,
     ),
     'blockquote': Style(
-      border: const Border(
-        left: BorderSide(color: _borderColor, width: 3),
+      border: Border(
+        left: BorderSide(color: borderColor, width: 3),
       ),
       padding: HtmlPaddings.only(left: 16),
       margin: Margins.symmetric(vertical: 8),
       fontStyle: FontStyle.italic,
-      color: const Color(0xFF555555),
+      color: blockquoteColor,
     ),
-    'h1': Style(fontFamily: _fontFamily, color: Colors.black),
-    'h2': Style(fontFamily: _fontFamily, color: Colors.black),
-    'h3': Style(fontFamily: _fontFamily, color: Colors.black),
+    'h1': Style(fontFamily: _fontFamily, color: headingColor),
+    'h2': Style(fontFamily: _fontFamily, color: headingColor),
+    'h3': Style(fontFamily: _fontFamily, color: headingColor),
   };
 }
 
@@ -174,6 +181,12 @@ class _PostWithCommentsState extends State<_PostWithComments> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final mutedColor =
+        isDark ? const Color(0xFFAAAAAA) : const Color(0xFF727272);
+    final borderColor =
+        isDark ? const Color(0xFF333333) : const Color(0xFFE0E0E0);
+
     return BlocBuilder<CommentsCubit, CommentsState>(
       builder: (context, commentsState) {
         final commentCount = commentsState.comments.length;
@@ -200,10 +213,10 @@ class _PostWithCommentsState extends State<_PostWithComments> {
                     const SizedBox(height: 8),
                     Text(
                       'by ${widget.post.authorName}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: _fontFamily,
                         fontSize: 15,
-                        color: _mutedColor,
+                        color: mutedColor,
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -248,7 +261,7 @@ class _PostWithCommentsState extends State<_PostWithComments> {
                       child: Html(
                         data: _htmlChunks[index],
                         onLinkTap: _onLinkTap,
-                        style: _htmlStyle(),
+                        style: _htmlStyle(context),
                       ),
                     ),
                   );
@@ -281,14 +294,14 @@ class _PostWithCommentsState extends State<_PostWithComments> {
             // Comments list
             if (commentsState.comments.isEmpty &&
                 commentsState.status != CommentsStatus.loading)
-              const SliverToBoxAdapter(
+              SliverToBoxAdapter(
                 child: Padding(
-                  padding: EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(16),
                   child: Text(
                     'No comments yet.',
                     style: TextStyle(
                       fontFamily: _fontFamily,
-                      color: _mutedColor,
+                      color: mutedColor,
                     ),
                   ),
                 ),
@@ -328,10 +341,9 @@ class _PostWithCommentsState extends State<_PostWithComments> {
                           width: double.infinity,
                           child: OutlinedButton(
                             style: OutlinedButton.styleFrom(
-                              foregroundColor: Colors.black,
-                              side: const BorderSide(
-                                color: _borderColor,
-                              ),
+                              foregroundColor:
+                                  theme.colorScheme.onSurface,
+                              side: BorderSide(color: borderColor),
                             ),
                             onPressed: () => unawaited(
                               context
@@ -368,6 +380,16 @@ class _CommentCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final mutedColor =
+        isDark ? const Color(0xFFAAAAAA) : const Color(0xFF727272);
+    final borderColor =
+        isDark ? const Color(0xFF333333) : const Color(0xFFE0E0E0);
+    final cardBgColor =
+        isDark ? const Color(0xFF1E1E1E) : const Color(0xFFFAFAFA);
+    final dateMutedColor =
+        isDark ? const Color(0xFF888888) : const Color(0xFF999999);
+
     return Container(
       margin: EdgeInsets.only(
         bottom: 12,
@@ -378,11 +400,11 @@ class _CommentCard extends StatelessWidget {
         border: Border(
           left: BorderSide(
             color:
-                comment.isTopLevel ? _accentColor : _borderColor,
+                comment.isTopLevel ? _accentColor : borderColor,
             width: 2,
           ),
         ),
-        color: const Color(0xFFFAFAFA),
+        color: cardBgColor,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -400,19 +422,19 @@ class _CommentCard extends StatelessWidget {
               const SizedBox(width: 12),
               Text(
                 '${comment.baseScore} karma',
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: _fontFamily,
                   fontSize: 12,
-                  color: _mutedColor,
+                  color: mutedColor,
                 ),
               ),
               const SizedBox(width: 12),
               Text(
                 _formatDate(comment.postedAt),
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: _fontFamily,
                   fontSize: 12,
-                  color: Color(0xFF999999),
+                  color: dateMutedColor,
                 ),
               ),
             ],
@@ -421,7 +443,7 @@ class _CommentCard extends StatelessWidget {
           Html(
             data: comment.htmlContent,
             onLinkTap: _onLinkTap,
-            style: _htmlStyle(fontSize: 15, lineHeight: 1.5),
+            style: _htmlStyle(context, fontSize: 15, lineHeight: 1.5),
           ),
         ],
       ),
@@ -448,23 +470,28 @@ class _Stat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final mutedColor =
+        isDark ? const Color(0xFFAAAAAA) : const Color(0xFF727272);
+    final headingColor = isDark ? Colors.white : Colors.black;
+
     return Column(
       children: [
         Text(
           label,
-          style: const TextStyle(
+          style: TextStyle(
             fontFamily: _fontFamily,
             fontSize: 16,
             fontWeight: FontWeight.bold,
-            color: Colors.black,
+            color: headingColor,
           ),
         ),
         Text(
           caption,
-          style: const TextStyle(
+          style: TextStyle(
             fontFamily: _fontFamily,
             fontSize: 12,
-            color: _mutedColor,
+            color: mutedColor,
           ),
         ),
       ],

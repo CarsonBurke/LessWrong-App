@@ -256,6 +256,7 @@ query multiCommentDefaultQuery($input: MultiCommentInput) {
     required int limit,
     int offset = 0,
     String? searchQuery,
+    String? view,
   }) async {
     final terms = <String, dynamic>{
       'limit': limit,
@@ -263,6 +264,9 @@ query multiCommentDefaultQuery($input: MultiCommentInput) {
     };
     if (searchQuery != null && searchQuery.isNotEmpty) {
       terms['query'] = searchQuery;
+    }
+    if (view != null) {
+      terms['view'] = view;
     }
 
     final payload = jsonEncode([
@@ -357,6 +361,7 @@ query multiCommentDefaultQuery($input: MultiCommentInput) {
         'variables': {
           'input': {
             'terms': {
+              'view': 'postCommentsTop',
               'postId': postId,
               'limit': limit,
               'offset': offset,
