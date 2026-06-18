@@ -118,6 +118,7 @@ class PostsListView extends StatelessWidget {
                   _ActiveFiltersBar(state: state),
                 Expanded(
                   child: ListView.separated(
+                    addAutomaticKeepAlives: false,
                     itemCount: posts.length + (state.hasMore ? 1 : 0),
                     separatorBuilder: (_, _) => const Divider(height: 1),
                     itemBuilder: (context, index) {
