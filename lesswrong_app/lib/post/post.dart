@@ -1,3 +1,5 @@
+export 'cubit/comments_cubit.dart';
+export 'cubit/comments_state.dart';
 export 'cubit/post_cubit.dart';
 export 'cubit/post_state.dart';
 export 'cubit/posts_list_cubit.dart';

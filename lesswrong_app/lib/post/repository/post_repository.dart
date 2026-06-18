@@ -49,6 +49,45 @@ class LessWrongPost {
   final String plaintextDescription;
 }
 
+class LessWrongComment {
+  const LessWrongComment({
+    required this.id,
+    required this.postId,
+    required this.htmlContent,
+    required this.authorName,
+    required this.baseScore,
+    required this.voteCount,
+    required this.postedAt,
+    required this.parentCommentId,
+  });
+
+  factory LessWrongComment.fromJson(Map<String, dynamic> json) {
+    final contents = json['contents'] as Map<String, dynamic>?;
+    final user = json['user'] as Map<String, dynamic>?;
+    return LessWrongComment(
+      id: json['_id'] as String,
+      postId: json['postId'] as String? ?? '',
+      htmlContent: contents?['html'] as String? ?? '',
+      authorName: user?['displayName'] as String? ?? 'Unknown',
+      baseScore: json['baseScore'] as int? ?? 0,
+      voteCount: json['voteCount'] as int? ?? 0,
+      postedAt: json['postedAt'] as String? ?? '',
+      parentCommentId: json['parentCommentId'] as String?,
+    );
+  }
+
+  final String id;
+  final String postId;
+  final String htmlContent;
+  final String authorName;
+  final int baseScore;
+  final int voteCount;
+  final String postedAt;
+  final String? parentCommentId;
+
+  bool get isTopLevel => parentCommentId == null;
+}
+
 class PostsPage {
   const PostsPage({required this.posts, required this.totalCount});
 
@@ -56,6 +95,15 @@ class PostsPage {
   final int totalCount;
 
   bool get hasMore => posts.length < totalCount;
+}
+
+class CommentsPage {
+  const CommentsPage({required this.comments, required this.totalCount});
+
+  final List<LessWrongComment> comments;
+  final int totalCount;
+
+  bool get hasMore => comments.length < totalCount;
 }
 
 class PostRepository {
@@ -91,372 +139,61 @@ query PostsPageWrapper($documentId: String) {
 }
 ''';
 
-  static const _multiPostQuery = r'''
-query multiPostusePostQuery($selector: PostSelector, $limit: Int, $enableTotal: Boolean, $offset: Int) {
-  posts(selector: $selector, limit: $limit, enableTotal: $enableTotal, offset: $offset) {
+  static const _postsQuery = r'''
+query multiPostusePostQuery($input: MultiPostInput, $enableTotal: Boolean) {
+  posts(input: $input, enableTotal: $enableTotal) {
     results {
-      ...PostsList
+      _id
+      title
+      slug
+      url
+      postedAt
+      baseScore
+      voteCount
+      commentCount
+      contents {
+        _id
+        plaintextDescription
+        wordCount
+      }
+      user {
+        _id
+        displayName
+        slug
+      }
       __typename
     }
     totalCount
     __typename
   }
 }
+''';
 
-fragment PostsMinimumInfo on Post {
-  _id
-  slug
-  title
-  draft
-  shortform
-  hideCommentKarma
-  af
-  userId
-  coauthorUserIds
-  rejected
-  collabEditorDialogue
-  __typename
-}
-
-fragment PostsBase on Post {
-  ...PostsMinimumInfo
-  url
-  postedAt
-  sticky
-  metaSticky
-  stickyPriority
-  status
-  frontpageDate
-  meta
-  deletedDraft
-  postCategory
-  tagRelevance
-  shareWithUsers
-  sharingSettings
-  linkSharingKey
-  contents_latest
-  commentCount
-  voteCount
-  baseScore
-  extendedScore
-  unlisted
-  score
-  lastVisitedAt
-  isFuture
-  isRead
-  lastCommentedAt
-  lastCommentPromotedAt
-  canonicalCollectionSlug
-  curatedDate
-  commentsLocked
-  commentsLockedToAccountsCreatedAfter
-  debate
-  question
-  hiddenRelatedQuestion
-  originalPostRelationSourceId
-  userId
-  location
-  googleLocation
-  onlineEvent
-  globalEvent
-  startTime
-  endTime
-  localStartTime
-  localEndTime
-  eventRegistrationLink
-  joinEventLink
-  facebookLink
-  meetupLink
-  website
-  contactInfo
-  isEvent
-  eventImageId
-  eventType
-  types
-  groupId
-  reviewedByUserId
-  suggestForCuratedUserIds
-  suggestForCuratedUsernames
-  reviewForCuratedUserId
-  authorIsUnreviewed
-  afDate
-  suggestForAlignmentUserIds
-  reviewForAlignmentUserId
-  afBaseScore
-  afExtendedScore
-  afCommentCount
-  afLastCommentedAt
-  afSticky
-  hideAuthor
-  moderationStyle
-  ignoreRateLimits
-  submitToFrontpage
-  shortform
-  onlyVisibleToLoggedIn
-  onlyVisibleToEstablishedAccounts
-  reviewCount
-  reviewVoteCount
-  positiveReviewVoteCount
-  manifoldReviewMarketId
-  annualReviewMarketProbability
-  annualReviewMarketIsResolved
-  annualReviewMarketYear
-  annualReviewMarketUrl
-  group {
-    _id
-    name
-    organizerIds
-    __typename
-  }
-  rsvpCounts
-  podcastEpisodeId
-  forceAllowType3Audio
-  nominationCount2019
-  reviewCount2019
-  votingSystem
-  disableRecommendation
-  __typename
-}
-
-fragment UsersMinimumInfo on User {
-  _id
-  slug
-  createdAt
-  username
-  displayName
-  profileImageId
-  karma
-  afKarma
-  deleted
-  isAdmin
-  htmlBio
-  postCount
-  commentCount
-  sequenceCount
-  afPostCount
-  afCommentCount
-  spamRiskScore
-  tagRevisionCount
-  reviewedByUserId
-  __typename
-}
-
-fragment PostsAuthors on Post {
-  user {
-    ...UsersMinimumInfo
-    profileImageId
-    moderationStyle
-    bannedUserIds
-    bannedPersonalUserIds
-    moderatorAssistance
-    groups
-    banned
-    allCommentingDisabled
-    __typename
-  }
-  coauthors {
-    ...UsersMinimumInfo
-    __typename
-  }
-  __typename
-}
-
-fragment TagBasicInfo on Tag {
-  _id
-  userId
-  name
-  shortName
-  slug
-  core
-  postCount
-  adminOnly
-  canEditUserIds
-  suggestedAsFilter
-  needsReview
-  descriptionTruncationCount
-  createdAt
-  wikiOnly
-  deleted
-  isSubforum
-  noindex
-  isArbitalImport
-  isPlaceholderPage
-  baseScore
-  extendedScore
-  score
-  afBaseScore
-  afExtendedScore
-  voteCount
-  currentUserVote
-  currentUserExtendedVote
-  __typename
-}
-
-fragment TagPreviewFragment on Tag {
-  ...TagBasicInfo
-  isRead
-  parentTag {
-    ...TagBasicInfo
-    __typename
-  }
-  subTags {
-    ...TagBasicInfo
-    __typename
-  }
-  description {
-    _id
-    htmlHighlight
-    __typename
-  }
-  canVoteOnRels
-  authorOnly
-  isArbitalImport
-  __typename
-}
-
-fragment CommentsList on Comment {
-  _id
-  postId
-  tagId
-  tag {
-    _id
-    slug
-    __typename
-  }
-  relevantTagIds
-  relevantTags {
-    ...TagPreviewFragment
-    __typename
-  }
-  tagCommentType
-  parentCommentId
-  topLevelCommentId
-  descendentCount
-  title
-  contents {
-    _id
-    html
-    plaintextMainText
-    wordCount
-    __typename
-  }
-  postedAt
-  lastEditedAt
-  repliesBlockedUntil
-  userId
-  draft
-  deleted
-  deletedPublic
-  deletedByUserId
-  deletedReason
-  hideAuthor
-  authorIsUnreviewed
-  user {
-    ...UsersMinimumInfo
-    __typename
-  }
-  currentUserVote
-  currentUserExtendedVote
-  isBookmarked
-  baseScore
-  extendedScore
-  score
-  voteCount
-  af
-  afDate
-  moveToAlignmentUserId
-  afBaseScore
-  afExtendedScore
-  suggestForAlignmentUserIds
-  reviewForAlignmentUserId
-  needsReview
-  answer
-  parentAnswerId
-  retracted
-  postVersion
-  reviewedByUserId
-  shortform
-  shortformFrontpage
-  lastSubthreadActivity
-  moderatorHat
-  hideModeratorHat
-  nominatedForReview
-  reviewingForReview
-  promoted
-  promotedByUser {
-    ...UsersMinimumInfo
-    __typename
-  }
-  directChildrenCount
-  votingSystem
-  isPinnedOnProfile
-  debateResponse
-  rejected
-  rejectedReason
-  originalDialogueId
-  __typename
-}
-
-fragment PostsListBase on Post {
-  ...PostsBase
-  ...PostsAuthors
-  readTimeMinutes
-  rejectedReason
-  customHighlight {
-    _id
-    html
-    plaintextDescription
-    __typename
-  }
-  lastPromotedComment {
-    _id
-    user {
-      ...UsersMinimumInfo
+  static const _commentsQuery = r'''
+query multiCommentDefaultQuery($input: MultiCommentInput) {
+  comments(input: $input) {
+    results {
+      _id
+      postId
+      contents {
+        _id
+        html
+        wordCount
+      }
+      postedAt
+      baseScore
+      voteCount
+      user {
+        _id
+        displayName
+        slug
+      }
+      parentCommentId
       __typename
     }
+    totalCount
     __typename
   }
-  bestAnswer {
-    ...CommentsList
-    __typename
-  }
-  tags {
-    ...TagBasicInfo
-    __typename
-  }
-  socialPreviewData {
-    _id
-    imageUrl
-    __typename
-  }
-  feedId
-  totalDialogueResponseCount
-  unreadDebateResponseCount
-  dialogTooltipPreview
-  disableSidenotes
-  __typename
-}
-
-fragment PostsList on Post {
-  ...PostsListBase
-  deletedDraft
-  contents {
-    _id
-    htmlHighlight
-    plaintextDescription
-    wordCount
-    version
-    __typename
-  }
-  isBookmarked
-  fmCrosspost {
-    isCrosspost
-    hostedHere
-    foreignPostId
-    __typename
-  }
-  bannedUserIds
-  __typename
 }
 ''';
 
@@ -508,17 +245,34 @@ fragment PostsList on Post {
     return resolved;
   }
 
-  Future<PostsPage> fetchPosts({required int limit, int offset = 0}) async {
+  List<dynamic> _parseResponse(http.Response response) {
+    if (response.statusCode != 200) {
+      throw Exception('HTTP ${response.statusCode}');
+    }
+    return jsonDecode(response.body) as List<dynamic>;
+  }
+
+  Future<PostsPage> fetchPosts({
+    required int limit,
+    int offset = 0,
+    String? searchQuery,
+  }) async {
+    final terms = <String, dynamic>{
+      'limit': limit,
+      'offset': offset,
+    };
+    if (searchQuery != null && searchQuery.isNotEmpty) {
+      terms['query'] = searchQuery;
+    }
+
     final payload = jsonEncode([
       {
         'operationName': 'multiPostusePostQuery',
         'variables': {
-          'selector': <String, dynamic>{},
-          'limit': limit,
-          'offset': offset,
+          'input': {'terms': terms},
           'enableTotal': true,
         },
-        'query': _multiPostQuery,
+        'query': _postsQuery,
       },
     ]);
 
@@ -531,11 +285,7 @@ fragment PostsList on Post {
       body: payload,
     );
 
-    if (response.statusCode != 200) {
-      throw Exception('Failed to fetch posts: HTTP ${response.statusCode}');
-    }
-
-    final body = jsonDecode(response.body) as List<dynamic>;
+    final body = _parseResponse(response);
     final envelope = body[0] as Map<String, dynamic>;
     final storeDelta =
         envelope['storeDelta'] as Map<String, dynamic>? ?? {};
@@ -579,11 +329,7 @@ fragment PostsList on Post {
       body: payload,
     );
 
-    if (response.statusCode != 200) {
-      throw Exception('Failed to fetch post: HTTP ${response.statusCode}');
-    }
-
-    final body = jsonDecode(response.body) as List<dynamic>;
+    final body = _parseResponse(response);
     final envelope = body[0] as Map<String, dynamic>;
     final storeDelta =
         envelope['storeDelta'] as Map<String, dynamic>? ?? {};
@@ -598,5 +344,61 @@ fragment PostsList on Post {
     final resolved = _resolveRefs(postData, storeDelta);
 
     return LessWrongPost.fromJson(resolved);
+  }
+
+  Future<CommentsPage> fetchComments({
+    required String postId,
+    required int limit,
+    int offset = 0,
+  }) async {
+    final payload = jsonEncode([
+      {
+        'operationName': 'multiCommentDefaultQuery',
+        'variables': {
+          'input': {
+            'terms': {
+              'postId': postId,
+              'limit': limit,
+              'offset': offset,
+            },
+            'enableTotal': true,
+          },
+        },
+        'query': _commentsQuery,
+      },
+    ]);
+
+    final response = await _client.post(
+      Uri.parse(_endpoint),
+      headers: {
+        ..._headers,
+        'x-apollo-operation-name': 'multiCommentDefaultQuery',
+      },
+      body: payload,
+    );
+
+    final body = _parseResponse(response);
+    final envelope = body[0] as Map<String, dynamic>;
+    final storeDelta =
+        envelope['storeDelta'] as Map<String, dynamic>? ?? {};
+
+    final resultData = (envelope['result'] as Map<String, dynamic>)['data']
+        as Map<String, dynamic>;
+    final commentsData = resultData['comments'] as Map<String, dynamic>;
+    final totalCount = commentsData['totalCount'] as int? ?? 0;
+    final results = commentsData['results'] as List<dynamic>;
+
+    final comments = results.map((item) {
+      var commentMap = item as Map<String, dynamic>;
+      if (commentMap.containsKey(r'$ref')) {
+        final ref = commentMap[r'$ref'] as String;
+        commentMap =
+            storeDelta[ref] as Map<String, dynamic>? ?? commentMap;
+      }
+      final resolved = _resolveRefs(commentMap, storeDelta);
+      return LessWrongComment.fromJson(resolved);
+    }).toList();
+
+    return CommentsPage(comments: comments, totalCount: totalCount);
   }
 }

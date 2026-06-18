@@ -13,7 +13,11 @@ class PostsListCubit extends Cubit<PostsListState> {
   Future<void> fetchPosts() async {
     emit(state.copyWith(status: PostsListStatus.loading));
     try {
-      final page = await _repository.fetchPosts(limit: _pageSize);
+      final query = state.searchQuery.isEmpty ? null : state.searchQuery;
+      final page = await _repository.fetchPosts(
+        limit: _pageSize,
+        searchQuery: query,
+      );
       emit(
         state.copyWith(
           status: PostsListStatus.success,
@@ -30,9 +34,11 @@ class PostsListCubit extends Cubit<PostsListState> {
     if (!state.hasMore || state.status == PostsListStatus.loading) return;
     emit(state.copyWith(status: PostsListStatus.loading));
     try {
+      final query = state.searchQuery.isEmpty ? null : state.searchQuery;
       final page = await _repository.fetchPosts(
         limit: _pageSize,
         offset: state.posts.length,
+        searchQuery: query,
       );
       emit(
         state.copyWith(
@@ -44,5 +50,20 @@ class PostsListCubit extends Cubit<PostsListState> {
     } on Exception catch (e) {
       emit(state.copyWith(status: PostsListStatus.failure, error: '$e'));
     }
+  }
+
+  Future<void> search(String query) async {
+    emit(
+      state.copyWith(
+        searchQuery: query,
+        posts: [],
+        totalCount: 0,
+      ),
+    );
+    await fetchPosts();
+  }
+
+  void setMinComments(int minComments) {
+    emit(state.copyWith(minComments: minComments));
   }
 }
