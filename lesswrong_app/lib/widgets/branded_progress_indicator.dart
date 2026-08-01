@@ -70,11 +70,11 @@ class _CompassMark extends StatelessWidget {
   Widget build(BuildContext context) {
     return ClipRect(
       child: ColorFiltered(
-        colorFilter: ColorFilter.matrix(_luminanceMask(color)),
+        colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
         child: Transform.scale(
           scale: 1.55,
           child: Image.asset(
-            'assets/images/lesswrong_spinner_mark.png',
+            'assets/images/lesswrong_spinner_mark_transparent.png',
             fit: BoxFit.cover,
             filterQuality: FilterQuality.high,
             excludeFromSemantics: true,
@@ -83,45 +83,6 @@ class _CompassMark extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Treats the supplied logo's pale background as transparent while preserving
-/// the antialiased black compass. Keeping this at render time means the exact
-/// user-supplied mark remains the source asset.
-List<double> _luminanceMask(Color color) {
-  final argb = color.toARGB32();
-  final alpha = ((argb >> 24) & 0xff) / 255;
-  final red = (argb >> 16) & 0xff;
-  final green = (argb >> 8) & 0xff;
-  final blue = argb & 0xff;
-
-  // Pixels with an average channel value of 245 become transparent, while
-  // darker compass pixels quickly become opaque. This removes the flat cream
-  // backdrop without softening the mark's fine points.
-  const channelWeight = -2.0;
-  const alphaOffset = 1470.0;
-  return [
-    0,
-    0,
-    0,
-    0,
-    red.toDouble(),
-    0,
-    0,
-    0,
-    0,
-    green.toDouble(),
-    0,
-    0,
-    0,
-    0,
-    blue.toDouble(),
-    channelWeight * alpha,
-    channelWeight * alpha,
-    channelWeight * alpha,
-    0,
-    alphaOffset * alpha,
-  ];
 }
 
 class _RisingFillClipper extends CustomClipper<Rect> {

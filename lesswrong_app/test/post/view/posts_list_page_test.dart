@@ -82,6 +82,13 @@ void main() {
 
       expect(find.byType(BrandedProgressIndicator), findsOneWidget);
       expect(find.byType(CircularProgressIndicator), findsNothing);
+      final displaced = tester.widget<AnimatedPadding>(
+        find.byKey(const ValueKey('refresh-content-displacement')),
+      );
+      expect(
+        displaced.padding.resolve(TextDirection.ltr).top,
+        greaterThan(0),
+      );
       verify(() => postsListCubit.refresh()).called(1);
 
       refresh.complete();
@@ -89,6 +96,10 @@ void main() {
       await refreshFuture;
       await tester.pumpAndSettle();
       expect(find.byType(BrandedProgressIndicator), findsNothing);
+      final restored = tester.widget<AnimatedPadding>(
+        find.byKey(const ValueKey('refresh-content-displacement')),
+      );
+      expect(restored.padding, EdgeInsets.zero);
     });
 
     testWidgets('lists posts once loaded', (tester) async {

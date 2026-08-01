@@ -13,7 +13,9 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(
       find.image(
-        const AssetImage('assets/images/lesswrong_spinner_mark.png'),
+        const AssetImage(
+          'assets/images/lesswrong_spinner_mark_transparent.png',
+        ),
       ),
       findsNWidgets(2),
     );
@@ -45,7 +47,9 @@ void main() {
 
     expect(
       find.image(
-        const AssetImage('assets/images/lesswrong_spinner_mark.png'),
+        const AssetImage(
+          'assets/images/lesswrong_spinner_mark_transparent.png',
+        ),
       ),
       findsNWidgets(2),
     );
