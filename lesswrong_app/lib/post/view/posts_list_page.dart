@@ -133,11 +133,9 @@ class _BrandedRefreshIndicator extends StatefulWidget {
 
 class _BrandedRefreshIndicatorState extends State<_BrandedRefreshIndicator> {
   static const _maxContentOffset = 72.0;
-  static const _pullDistanceForMaxOffset = 180.0;
   static const _contentCurve = Cubic(0.22, 1, 0.36, 1);
 
   RefreshIndicatorStatus? _status;
-  double _pullDistance = 0;
   double _contentOffset = 0;
 
   bool get _isVisible => switch (_status) {
@@ -148,45 +146,20 @@ class _BrandedRefreshIndicatorState extends State<_BrandedRefreshIndicator> {
     _ => false,
   };
 
-  bool _handleScrollNotification(ScrollNotification notification) {
-    if (notification.depth != 0 || notification is! OverscrollNotification) {
-      return false;
-    }
-
-    final dragDelta = notification.dragDetails?.delta.dy;
-    if (dragDelta == null) return false;
-
-    final pullDistance = (_pullDistance + dragDelta).clamp(
-      0.0,
-      _pullDistanceForMaxOffset,
-    );
-    final progress = pullDistance / _pullDistanceForMaxOffset;
-    final contentOffset = _contentCurve.transform(progress) * _maxContentOffset;
-    if (contentOffset != _contentOffset) {
-      setState(() {
-        _pullDistance = pullDistance;
-        _contentOffset = contentOffset;
-      });
-    }
-    return false;
-  }
-
   void _handleStatusChange(RefreshIndicatorStatus? status) {
     if (status == _status) return;
     setState(() {
       _status = status;
       switch (status) {
+        case RefreshIndicatorStatus.drag:
+        case RefreshIndicatorStatus.armed:
         case RefreshIndicatorStatus.snap:
         case RefreshIndicatorStatus.refresh:
           _contentOffset = _maxContentOffset;
         case RefreshIndicatorStatus.done:
         case RefreshIndicatorStatus.canceled:
         case null:
-          _pullDistance = 0;
           _contentOffset = 0;
-        case RefreshIndicatorStatus.drag:
-        case RefreshIndicatorStatus.armed:
-          break;
       }
     });
   }
@@ -199,19 +172,12 @@ class _BrandedRefreshIndicatorState extends State<_BrandedRefreshIndicator> {
         RefreshIndicator.noSpinner(
           onRefresh: widget.onRefresh,
           onStatusChange: _handleStatusChange,
-          child: NotificationListener<ScrollNotification>(
-            onNotification: _handleScrollNotification,
-            child: AnimatedPadding(
-              key: const ValueKey('refresh-content-displacement'),
-              duration:
-                  _status == RefreshIndicatorStatus.drag ||
-                      _status == RefreshIndicatorStatus.armed
-                  ? Duration.zero
-                  : const Duration(milliseconds: 280),
-              curve: _contentCurve,
-              padding: EdgeInsets.only(top: _contentOffset),
-              child: widget.child,
-            ),
+          child: AnimatedPadding(
+            key: const ValueKey('refresh-content-displacement'),
+            duration: const Duration(milliseconds: 280),
+            curve: _contentCurve,
+            padding: EdgeInsets.only(top: _contentOffset),
+            child: widget.child,
           ),
         ),
         IgnorePointer(

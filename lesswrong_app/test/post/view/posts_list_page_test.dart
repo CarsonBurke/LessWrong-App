@@ -111,12 +111,14 @@ void main() {
           totalCount: 1,
         ),
       );
+      final restingTop = tester.getTopLeft(find.byType(PostListTile)).dy;
 
       final gesture = await tester.startGesture(
         tester.getCenter(find.byType(ListView)),
       );
       await gesture.moveBy(const Offset(0, 120));
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 140));
 
       final displaced = tester.widget<AnimatedPadding>(
         find.byKey(const ValueKey('refresh-content-displacement')),
@@ -124,6 +126,10 @@ void main() {
       expect(
         displaced.padding.resolve(TextDirection.ltr).top,
         greaterThan(0),
+      );
+      expect(
+        tester.getTopLeft(find.byType(PostListTile)).dy,
+        greaterThan(restingTop),
       );
 
       await gesture.cancel();

@@ -13,9 +13,7 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(
       find.image(
-        const AssetImage(
-          'assets/images/lesswrong_spinner_mark_transparent.png',
-        ),
+        const AssetImage('assets/images/lesswrong_spinner_mark_black_dim.png'),
       ),
       findsOneWidget,
     );
@@ -26,6 +24,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.byType(ColorFiltered), findsNothing);
+    expect(find.byType(Opacity), findsNothing);
 
     Rect fillClip() => tester
         .widgetList<ClipRect>(find.byType(ClipRect))
@@ -54,7 +53,7 @@ void main() {
 
     expect(
       find.image(
-        const AssetImage('assets/images/lesswrong_spinner_mark_white.png'),
+        const AssetImage('assets/images/lesswrong_spinner_mark_white_dim.png'),
       ),
       findsOneWidget,
     );
@@ -65,5 +64,6 @@ void main() {
       findsOneWidget,
     );
     expect(find.byType(ColorFiltered), findsNothing);
+    expect(find.byType(Opacity), findsNothing);
   });
 }

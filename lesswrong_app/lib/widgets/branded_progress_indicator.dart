@@ -46,9 +46,8 @@ class _BrandedProgressIndicatorState extends State<BrandedProgressIndicator>
                 children: [
                   _CompassMark(
                     assetName: isDark
-                        ? 'assets/images/lesswrong_spinner_mark_white.png'
-                        : 'assets/images/lesswrong_spinner_mark_transparent.png',
-                    opacity: 0.24,
+                        ? 'assets/images/lesswrong_spinner_mark_white_dim.png'
+                        : 'assets/images/lesswrong_spinner_mark_black_dim.png',
                   ),
                   ClipRect(
                     clipper: _RisingFillClipper(progress),
@@ -68,10 +67,9 @@ class _BrandedProgressIndicatorState extends State<BrandedProgressIndicator>
 }
 
 class _CompassMark extends StatelessWidget {
-  const _CompassMark({required this.assetName, this.opacity = 1});
+  const _CompassMark({required this.assetName});
 
   final String assetName;
-  final double opacity;
 
   @override
   Widget build(BuildContext context) {
@@ -79,14 +77,11 @@ class _CompassMark extends StatelessWidget {
       child: FractionallySizedBox(
         widthFactor: 0.72,
         heightFactor: 0.72,
-        child: Opacity(
-          opacity: opacity,
-          child: Image.asset(
-            assetName,
-            fit: BoxFit.contain,
-            filterQuality: FilterQuality.high,
-            excludeFromSemantics: true,
-          ),
+        child: Image.asset(
+          assetName,
+          fit: BoxFit.contain,
+          filterQuality: FilterQuality.high,
+          excludeFromSemantics: true,
         ),
       ),
     );
