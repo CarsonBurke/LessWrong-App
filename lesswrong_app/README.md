@@ -35,6 +35,41 @@ _\*Lesswrong App works on iOS, Android, Web, and Windows._
 
 ---
 
+## Architecture 🏛
+
+The app is feature-first, with shared concerns hoisted to the top level:
+
+```
+lib/
+├── app/          # MaterialApp shell and the theme-mode cubit
+├── l10n/         # ARB files, generated localizations, timeAgo extension
+├── post/         # The one feature: the post feed and post reader
+│   ├── cubit/    # PostsListCubit, PostCubit, CommentsCubit + their states
+│   ├── models/   # Post, Comment, threading, pagination
+│   ├── repository/
+│   ├── view/     # Pages: what a route resolves to
+│   └── widgets/  # Components the pages are assembled from
+├── theme/        # AppColors, AppSpacing, AppTypography, AppTheme
+└── widgets/      # App-wide components (error, empty, loading states)
+```
+
+A few conventions worth knowing before adding code:
+
+- **Widgets never hardcode colour, font or spacing.** Read them from
+  `Theme.of(context)` — `colorScheme`, `textTheme` — or from `AppSpacing`.
+  Light and dark then follow automatically, with no `isDark ? … : …` branches.
+- **Widgets never hardcode user-facing text.** Add a key to
+  `lib/l10n/arb/app_en.arb` and read it via `context.l10n`.
+- **The repository throws only `PostRepositoryException`.** It is `sealed`, so
+  a `switch` over `NetworkException` / `ServerException` /
+  `MalformedResponseException` is exhaustive, and no caller has to interpret
+  error strings.
+- **Cubit states are `Equatable`,** so `BlocBuilder` skips no-op rebuilds.
+  `status` describes the page-level request; `isLoadingMore` is separate, so a
+  failed page-two fetch never blanks out page one.
+
+---
+
 ## Running Tests 🧪
 
 To run all unit and widget tests use the following command:
@@ -82,13 +117,19 @@ This project follows the [official internationalization guide for Flutter][inter
 ```arb
 {
     "@@locale": "en",
-    "counterAppBarTitle": "Counter",
-    "@counterAppBarTitle": {
-        "description": "Text shown in the AppBar of the Counter Page"
+    "commentsTitle": "Comments",
+    "@commentsTitle": {
+        "description": "Section header above the comment thread"
     },
-    "helloWorld": "Hello World",
-    "@helloWorld": {
-        "description": "Hello World greeting."
+    "postCommentCount": "{count,plural, =0{no comments} =1{1 comment} other{{count} comments}}",
+    "@postCommentCount": {
+        "description": "Number of comments on a post",
+        "placeholders": {
+            "count": {
+                "type": "int",
+                "example": "24"
+            }
+        }
     }
 }
 ```
@@ -101,9 +142,12 @@ import 'package:lesswrong_app/l10n/l10n.dart';
 @override
 Widget build(BuildContext context) {
   final l10n = context.l10n;
-  return Text(l10n.helloWorld);
+  return Text(l10n.postCommentCount(post.commentCount));
 }
 ```
+
+Counts must go through an ICU `plural` rather than being interpolated, so that
+languages with different plural rules stay translatable.
 
 ### Adding Supported Locales
 

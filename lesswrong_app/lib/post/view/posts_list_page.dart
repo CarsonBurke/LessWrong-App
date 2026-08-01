@@ -236,10 +236,8 @@ class _SearchButton extends StatelessWidget {
         final cubit = context.read<PostsListCubit>();
         final query = await showSearch<String?>(
           context: context,
-          delegate: PostSearchDelegate(
-            l10n: l10n,
-            initialQuery: cubit.state.searchQuery,
-          ),
+          delegate: PostSearchDelegate(l10n: l10n),
+          query: cubit.state.searchQuery,
         );
         if (query != null) await cubit.search(query.trim());
       },

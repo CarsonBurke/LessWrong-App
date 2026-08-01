@@ -7,12 +7,13 @@ import 'package:lesswrong_app/theme/theme.dart';
 /// Resolves to the submitted query, or `null` when the user backs out without
 /// searching. Running the query is left to the caller so that this delegate
 /// stays free of any bloc dependency.
+///
+/// To prefill the field, pass `query:` to `showSearch` — assigning [query] in
+/// this constructor would not survive, because `showSearch` resets it.
 class PostSearchDelegate extends SearchDelegate<String?> {
-  PostSearchDelegate({required AppLocalizations l10n, String initialQuery = ''})
+  PostSearchDelegate({required AppLocalizations l10n})
     : _l10n = l10n,
-      super(searchFieldLabel: l10n.searchHint) {
-    query = initialQuery;
-  }
+      super(searchFieldLabel: l10n.searchHint);
 
   final AppLocalizations _l10n;
 

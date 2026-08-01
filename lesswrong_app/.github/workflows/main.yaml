@@ -21,6 +21,9 @@ jobs:
     with:
       flutter_version: "3.41.x"
       run_bloc_lint: true
+      # Platform integrations that widget tests cannot drive — launching URLs,
+      # the app entrypoints — keep this short of 100%.
+      min_coverage: 90
 
   spell-check:
     uses: VeryGoodOpenSource/very_good_workflows/.github/workflows/spell_check.yml@v1
