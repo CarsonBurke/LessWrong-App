@@ -82,7 +82,7 @@ void main() {
 
       expect(find.byType(BrandedProgressIndicator), findsOneWidget);
       expect(find.byType(CircularProgressIndicator), findsNothing);
-      final displaced = tester.widget<AnimatedPadding>(
+      final displaced = tester.widget<Padding>(
         find.byKey(const ValueKey('refresh-content-displacement')),
       );
       expect(
@@ -96,10 +96,10 @@ void main() {
       await refreshFuture;
       await tester.pumpAndSettle();
       expect(find.byType(BrandedProgressIndicator), findsNothing);
-      final restored = tester.widget<AnimatedPadding>(
+      final restored = tester.widget<Padding>(
         find.byKey(const ValueKey('refresh-content-displacement')),
       );
-      expect(restored.padding, EdgeInsets.zero);
+      expect(restored.padding.resolve(TextDirection.ltr).top, 0);
     });
 
     testWidgets('moves the feed down with the pull gesture', (tester) async {
@@ -120,7 +120,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 140));
 
-      final displaced = tester.widget<AnimatedPadding>(
+      final displaced = tester.widget<Padding>(
         find.byKey(const ValueKey('refresh-content-displacement')),
       );
       expect(

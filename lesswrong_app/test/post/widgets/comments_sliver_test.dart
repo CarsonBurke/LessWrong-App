@@ -4,6 +4,7 @@ import 'package:lesswrong_app/post/models/models.dart';
 import 'package:lesswrong_app/post/repository/post_repository_exception.dart';
 import 'package:lesswrong_app/post/widgets/comment_tile.dart';
 import 'package:lesswrong_app/post/widgets/comments_sliver.dart';
+import 'package:lesswrong_app/widgets/widgets.dart';
 
 import '../../helpers/helpers.dart';
 
@@ -99,7 +100,8 @@ void main() {
         subject(items: const [], isLoading: true),
       );
 
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byType(LoadingFooter), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
       expect(find.text('No comments yet.'), findsNothing);
     });
 
@@ -150,7 +152,8 @@ void main() {
       await tester.pumpAppSliver(subject(hasMore: true, isLoadingMore: true));
 
       expect(find.textContaining('Load more comments'), findsNothing);
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byType(LoadingFooter), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
     });
   });
 }

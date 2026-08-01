@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
@@ -131,12 +132,27 @@ class _BrandedRefreshIndicator extends StatefulWidget {
       _BrandedRefreshIndicatorState();
 }
 
-class _BrandedRefreshIndicatorState extends State<_BrandedRefreshIndicator> {
+class _BrandedRefreshIndicatorState extends State<_BrandedRefreshIndicator>
+    with SingleTickerProviderStateMixin {
   static const _maxContentOffset = 72.0;
-  static const _contentCurve = Cubic(0.22, 1, 0.36, 1);
+  static const _settleCurve = Cubic(0.22, 1, 0.36, 1);
+  static const _settleDuration = Duration(milliseconds: 280);
+
+  /// Drives the feed displacement: 0 at rest, 1 fully slid down.
+  ///
+  /// Tracks the finger directly while dragging; on release it settles with
+  /// [_settleCurve].
+  late final AnimationController _offset = AnimationController(vsync: this);
 
   RefreshIndicatorStatus? _status;
-  double _contentOffset = 0;
+
+  /// Accumulated overscroll of the current pull, mirroring how
+  /// [RefreshIndicator] tracks its own drag offset.
+  double _pull = 0;
+
+  /// Pull distance at which [RefreshIndicator] arms; a sixth of the viewport,
+  /// matching its internal drag maths.
+  double _armDistance = _maxContentOffset * 2;
 
   bool get _isVisible => switch (_status) {
     RefreshIndicatorStatus.drag ||
@@ -146,21 +162,76 @@ class _BrandedRefreshIndicatorState extends State<_BrandedRefreshIndicator> {
     _ => false,
   };
 
+  bool get _isDragging =>
+      _status == RefreshIndicatorStatus.drag ||
+      _status == RefreshIndicatorStatus.armed;
+
+  /// How far along the pull is towards arming, or `null` outside a drag so
+  /// the compass animates on its own while the refresh runs.
+  double? get _pullProgress => switch (_status) {
+    RefreshIndicatorStatus.drag => (_pull / _armDistance).clamp(0.0, 1.0),
+    RefreshIndicatorStatus.armed => 1.0,
+    _ => null,
+  };
+
+  @override
+  void dispose() {
+    _offset.dispose();
+    super.dispose();
+  }
+
   void _handleStatusChange(RefreshIndicatorStatus? status) {
     if (status == _status) return;
+    setState(() => _status = status);
+    switch (status) {
+      case RefreshIndicatorStatus.drag:
+        _pull = 0;
+      case RefreshIndicatorStatus.armed:
+        break;
+      case RefreshIndicatorStatus.snap:
+      case RefreshIndicatorStatus.refresh:
+        unawaited(
+          _offset.animateTo(
+            1,
+            duration: _settleDuration,
+            curve: _settleCurve,
+          ),
+        );
+      case RefreshIndicatorStatus.done:
+      case RefreshIndicatorStatus.canceled:
+      case null:
+        _pull = 0;
+        unawaited(
+          _offset.animateBack(
+            0,
+            duration: _settleDuration,
+            curve: _settleCurve,
+          ),
+        );
+    }
+  }
+
+  /// Follows the pull with the same notification arithmetic as
+  /// [RefreshIndicator], so the feed slides in step with the gesture that
+  /// the indicator is responding to.
+  bool _handleScrollNotification(ScrollNotification notification) {
+    if (notification.depth != 0 || !_isDragging) return false;
+    if (notification.metrics.axisDirection != AxisDirection.down) return false;
+
+    switch (notification) {
+      case ScrollUpdateNotification(:final scrollDelta?):
+        _updatePull(_pull - scrollDelta, notification.metrics);
+      case OverscrollNotification(:final overscroll):
+        _updatePull(_pull - overscroll, notification.metrics);
+    }
+    return false;
+  }
+
+  void _updatePull(double pull, ScrollMetrics metrics) {
     setState(() {
-      _status = status;
-      switch (status) {
-        case RefreshIndicatorStatus.drag:
-        case RefreshIndicatorStatus.armed:
-        case RefreshIndicatorStatus.snap:
-        case RefreshIndicatorStatus.refresh:
-          _contentOffset = _maxContentOffset;
-        case RefreshIndicatorStatus.done:
-        case RefreshIndicatorStatus.canceled:
-        case null:
-          _contentOffset = 0;
-      }
+      _armDistance = metrics.viewportDimension / 6;
+      _pull = math.max(pull, 0);
+      _offset.value = (_pull / _armDistance).clamp(0.0, 1.0);
     });
   }
 
@@ -169,15 +240,22 @@ class _BrandedRefreshIndicatorState extends State<_BrandedRefreshIndicator> {
     return Stack(
       fit: StackFit.expand,
       children: [
-        RefreshIndicator.noSpinner(
-          onRefresh: widget.onRefresh,
-          onStatusChange: _handleStatusChange,
-          child: AnimatedPadding(
-            key: const ValueKey('refresh-content-displacement'),
-            duration: const Duration(milliseconds: 280),
-            curve: _contentCurve,
-            padding: EdgeInsets.only(top: _contentOffset),
-            child: widget.child,
+        NotificationListener<ScrollNotification>(
+          onNotification: _handleScrollNotification,
+          child: RefreshIndicator.noSpinner(
+            onRefresh: widget.onRefresh,
+            onStatusChange: _handleStatusChange,
+            child: AnimatedBuilder(
+              animation: _offset,
+              child: widget.child,
+              builder: (context, child) => Padding(
+                key: const ValueKey('refresh-content-displacement'),
+                padding: EdgeInsets.only(
+                  top: _maxContentOffset * _offset.value,
+                ),
+                child: child,
+              ),
+            ),
           ),
         ),
         IgnorePointer(
@@ -186,10 +264,13 @@ class _BrandedRefreshIndicatorState extends State<_BrandedRefreshIndicator> {
             child: AnimatedSwitcher(
               duration: const Duration(milliseconds: 180),
               child: _isVisible
-                  ? const Padding(
-                      key: ValueKey(true),
-                      padding: EdgeInsets.only(top: 12),
-                      child: BrandedProgressIndicator(size: 38),
+                  ? Padding(
+                      key: const ValueKey(true),
+                      padding: const EdgeInsets.only(top: 12),
+                      child: BrandedProgressIndicator(
+                        size: 38,
+                        progress: _pullProgress,
+                      ),
                     )
                   : const SizedBox.shrink(key: ValueKey(false)),
             ),

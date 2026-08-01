@@ -1,10 +1,26 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
+import 'dart:math' as math;
 
-/// A LessWrong compass that gently pulses while its accent colour fills.
+import 'package:flutter/material.dart';
+import 'package:lesswrong_app/theme/theme.dart';
+
+/// A LessWrong compass rose whose accent colour rises to fill it.
+///
+/// Drawn in vector form so it stays crisp at any size. With a [progress] the
+/// green fill is pinned to that fraction, letting a pull gesture drive it;
+/// without one the compass gently pulses while the fill cycles on its own.
 class BrandedProgressIndicator extends StatefulWidget {
-  const BrandedProgressIndicator({this.size = 52, super.key});
+  const BrandedProgressIndicator({this.size = 52, this.progress, super.key})
+    : assert(
+        progress == null || (progress >= 0.0 && progress <= 1.0),
+        'progress must be between 0 and 1',
+      );
 
   final double size;
+
+  /// How much of the compass is filled, from 0 (empty) to 1 (full), or
+  /// `null` to animate the fill indeterminately.
+  final double? progress;
 
   @override
   State<BrandedProgressIndicator> createState() =>
@@ -16,7 +32,23 @@ class _BrandedProgressIndicatorState extends State<BrandedProgressIndicator>
   late final AnimationController _controller = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 1600),
-  )..repeat(reverse: true);
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.progress == null) unawaited(_controller.repeat(reverse: true));
+  }
+
+  @override
+  void didUpdateWidget(BrandedProgressIndicator oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.progress == null && oldWidget.progress != null) {
+      unawaited(_controller.repeat(reverse: true));
+    } else if (widget.progress != null && oldWidget.progress == null) {
+      _controller.stop();
+    }
+  }
 
   @override
   void dispose() {
@@ -26,7 +58,15 @@ class _BrandedProgressIndicatorState extends State<BrandedProgressIndicator>
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final onSurface = Theme.of(context).colorScheme.onSurface;
+    final base = CompassMarkPainter(
+      light: onSurface.withValues(alpha: 0.14),
+      dark: onSurface.withValues(alpha: 0.28),
+    );
+    final fill = CompassMarkPainter(
+      light: AppColors.accent,
+      dark: Color.lerp(AppColors.accent, Colors.black, 0.35)!,
+    );
 
     return RepaintBoundary(
       child: SizedBox.square(
@@ -34,27 +74,22 @@ class _BrandedProgressIndicatorState extends State<BrandedProgressIndicator>
         child: AnimatedBuilder(
           animation: _controller,
           builder: (context, _) {
-            final progress = Curves.easeInOutCubic.transform(
-              _controller.value,
-            );
-            final scale = 0.94 + (progress * 0.08);
+            final progress =
+                widget.progress ??
+                Curves.easeInOutCubic.transform(_controller.value);
+            final scale = widget.progress == null
+                ? 0.94 + (progress * 0.08)
+                : 1.0;
 
             return Transform.scale(
               scale: scale,
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  _CompassMark(
-                    assetName: isDark
-                        ? 'assets/images/lesswrong_spinner_mark_white_dim.png'
-                        : 'assets/images/lesswrong_spinner_mark_black_dim.png',
-                  ),
+                  CustomPaint(painter: base),
                   ClipRect(
                     clipper: _RisingFillClipper(progress),
-                    child: const _CompassMark(
-                      assetName:
-                          'assets/images/lesswrong_spinner_mark_green.png',
-                    ),
+                    child: CustomPaint(painter: fill),
                   ),
                 ],
               ),
@@ -66,26 +101,52 @@ class _BrandedProgressIndicatorState extends State<BrandedProgressIndicator>
   }
 }
 
-class _CompassMark extends StatelessWidget {
-  const _CompassMark({required this.assetName});
+/// Paints an eight-point compass rose with each point split into a [light]
+/// and a [dark] facet.
+@visibleForTesting
+class CompassMarkPainter extends CustomPainter {
+  const CompassMarkPainter({required this.light, required this.dark});
 
-  final String assetName;
+  final Color light;
+  final Color dark;
+
+  /// Fraction of the radius the shorter, diagonal points reach.
+  static const _diagonalReach = 0.58;
+
+  /// Fraction of the radius at which neighbouring points meet.
+  static const _junctionReach = 0.16;
 
   @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: FractionallySizedBox(
-        widthFactor: 0.72,
-        heightFactor: 0.72,
-        child: Image.asset(
-          assetName,
-          fit: BoxFit.contain,
-          filterQuality: FilterQuality.high,
-          excludeFromSemantics: true,
-        ),
-      ),
-    );
+  void paint(Canvas canvas, Size size) {
+    final centre = size.center(Offset.zero);
+    final radius = size.shortestSide / 2;
+    final lightPaint = Paint()..color = light;
+    final darkPaint = Paint()..color = dark;
+
+    Offset onCircle(double angle, double reach) =>
+        centre + Offset(math.cos(angle), math.sin(angle)) * (radius * reach);
+
+    for (var point = 0; point < 8; point++) {
+      final angle = point * math.pi / 4 - math.pi / 2;
+      final tip = onCircle(angle, point.isEven ? 1 : _diagonalReach);
+      final before = onCircle(angle - math.pi / 8, _junctionReach);
+      final after = onCircle(angle + math.pi / 8, _junctionReach);
+
+      canvas
+        ..drawPath(_facet(tip, before, centre), lightPaint)
+        ..drawPath(_facet(tip, after, centre), darkPaint);
+    }
   }
+
+  Path _facet(Offset tip, Offset junction, Offset centre) => Path()
+    ..moveTo(tip.dx, tip.dy)
+    ..lineTo(junction.dx, junction.dy)
+    ..lineTo(centre.dx, centre.dy)
+    ..close();
+
+  @override
+  bool shouldRepaint(covariant CompassMarkPainter oldDelegate) =>
+      light != oldDelegate.light || dark != oldDelegate.dark;
 }
 
 class _RisingFillClipper extends CustomClipper<Rect> {
