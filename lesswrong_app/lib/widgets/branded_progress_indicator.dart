@@ -26,7 +26,7 @@ class _BrandedProgressIndicatorState extends State<BrandedProgressIndicator>
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return RepaintBoundary(
       child: SizedBox.square(
@@ -45,11 +45,17 @@ class _BrandedProgressIndicatorState extends State<BrandedProgressIndicator>
                 fit: StackFit.expand,
                 children: [
                   _CompassMark(
-                    color: colors.onSurface.withValues(alpha: 0.24),
+                    assetName: isDark
+                        ? 'assets/images/lesswrong_spinner_mark_white.png'
+                        : 'assets/images/lesswrong_spinner_mark_transparent.png',
+                    opacity: 0.24,
                   ),
                   ClipRect(
                     clipper: _RisingFillClipper(progress),
-                    child: _CompassMark(color: colors.primary),
+                    child: const _CompassMark(
+                      assetName:
+                          'assets/images/lesswrong_spinner_mark_green.png',
+                    ),
                   ),
                 ],
               ),
@@ -62,20 +68,22 @@ class _BrandedProgressIndicatorState extends State<BrandedProgressIndicator>
 }
 
 class _CompassMark extends StatelessWidget {
-  const _CompassMark({required this.color});
+  const _CompassMark({required this.assetName, this.opacity = 1});
 
-  final Color color;
+  final String assetName;
+  final double opacity;
 
   @override
   Widget build(BuildContext context) {
-    return ClipRect(
-      child: ColorFiltered(
-        colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
-        child: Transform.scale(
-          scale: 1.55,
+    return Center(
+      child: FractionallySizedBox(
+        widthFactor: 0.72,
+        heightFactor: 0.72,
+        child: Opacity(
+          opacity: opacity,
           child: Image.asset(
-            'assets/images/lesswrong_spinner_mark_transparent.png',
-            fit: BoxFit.cover,
+            assetName,
+            fit: BoxFit.contain,
             filterQuality: FilterQuality.high,
             excludeFromSemantics: true,
           ),

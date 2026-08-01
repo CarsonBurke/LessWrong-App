@@ -17,8 +17,15 @@ void main() {
           'assets/images/lesswrong_spinner_mark_transparent.png',
         ),
       ),
-      findsNWidgets(2),
+      findsOneWidget,
     );
+    expect(
+      find.image(
+        const AssetImage('assets/images/lesswrong_spinner_mark_green.png'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.byType(ColorFiltered), findsNothing);
 
     Rect fillClip() => tester
         .widgetList<ClipRect>(find.byType(ClipRect))
@@ -47,11 +54,16 @@ void main() {
 
     expect(
       find.image(
-        const AssetImage(
-          'assets/images/lesswrong_spinner_mark_transparent.png',
-        ),
+        const AssetImage('assets/images/lesswrong_spinner_mark_white.png'),
       ),
-      findsNWidgets(2),
+      findsOneWidget,
     );
+    expect(
+      find.image(
+        const AssetImage('assets/images/lesswrong_spinner_mark_green.png'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.byType(ColorFiltered), findsNothing);
   });
 }

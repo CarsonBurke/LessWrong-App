@@ -153,7 +153,10 @@ class _BrandedRefreshIndicatorState extends State<_BrandedRefreshIndicator> {
       return false;
     }
 
-    final pullDistance = (_pullDistance - notification.overscroll).clamp(
+    final dragDelta = notification.dragDetails?.delta.dy;
+    if (dragDelta == null) return false;
+
+    final pullDistance = (_pullDistance + dragDelta).clamp(
       0.0,
       _pullDistanceForMaxOffset,
     );

@@ -102,6 +102,34 @@ void main() {
       expect(restored.padding, EdgeInsets.zero);
     });
 
+    testWidgets('moves the feed down with the pull gesture', (tester) async {
+      await pumpView(
+        tester,
+        PostsListState(
+          status: PostsListStatus.success,
+          posts: [buildPost()],
+          totalCount: 1,
+        ),
+      );
+
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byType(ListView)),
+      );
+      await gesture.moveBy(const Offset(0, 120));
+      await tester.pump();
+
+      final displaced = tester.widget<AnimatedPadding>(
+        find.byKey(const ValueKey('refresh-content-displacement')),
+      );
+      expect(
+        displaced.padding.resolve(TextDirection.ltr).top,
+        greaterThan(0),
+      );
+
+      await gesture.cancel();
+      await tester.pump(const Duration(milliseconds: 400));
+    });
+
     testWidgets('lists posts once loaded', (tester) async {
       await pumpView(
         tester,
