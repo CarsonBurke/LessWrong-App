@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:developer';
+import 'dart:ui' show PlatformDispatcher;
 
 import 'package:bloc/bloc.dart';
 import 'package:flutter/widgets.dart';
@@ -22,13 +23,20 @@ class AppBlocObserver extends BlocObserver {
 }
 
 Future<void> bootstrap(FutureOr<Widget> Function() builder) async {
+  WidgetsFlutterBinding.ensureInitialized();
+
   FlutterError.onError = (details) {
     log(details.exceptionAsString(), stackTrace: details.stack);
   };
 
+  PlatformDispatcher.instance.onError = (error, stackTrace) {
+    log('$error', stackTrace: stackTrace);
+    return true;
+  };
+
   Bloc.observer = const AppBlocObserver();
 
-  configureDependencies();
+  await configureDependencies();
 
   runApp(await builder());
 }

@@ -1,7 +1,327 @@
 {
     "@@locale": "en",
-    "counterAppBarTitle": "Counter",
-    "@counterAppBarTitle": {
-        "description": "Text shown in the AppBar of the Counter Page"
+
+    "appTitle": "LessWrong",
+    "@appTitle": {
+        "description": "Application name, shown in the OS task switcher"
+    },
+
+    "postsTabEnriched": "Enriched",
+    "@postsTabEnriched": {
+        "description": "Tab showing the default, personalised frontpage feed"
+    },
+    "postsTabLatest": "Latest",
+    "@postsTabLatest": {
+        "description": "Tab showing the most recently published posts"
+    },
+    "postsTabCurated": "Curated",
+    "@postsTabCurated": {
+        "description": "Tab showing posts curated by the LessWrong team"
+    },
+    "postsTabTop": "Top",
+    "@postsTabTop": {
+        "description": "Tab showing the highest karma posts"
+    },
+
+    "searchTooltip": "Search",
+    "@searchTooltip": {
+        "description": "Tooltip for the search button in the app bar"
+    },
+    "searchHint": "Search LessWrong…",
+    "@searchHint": {
+        "description": "Placeholder text inside the search field"
+    },
+    "searchPrompt": "Search for posts by title or content",
+    "@searchPrompt": {
+        "description": "Guidance shown before the user types a search query"
+    },
+    "searchFor": "Search for “{query}”",
+    "@searchFor": {
+        "description": "Suggestion row that runs the typed search query",
+        "placeholders": {
+            "query": {
+                "type": "String",
+                "example": "acausal trade"
+            }
+        }
+    },
+    "searchChipLabel": "Search: {query}",
+    "@searchChipLabel": {
+        "description": "Chip in the active filter bar showing the search query",
+        "placeholders": {
+            "query": {
+                "type": "String",
+                "example": "acausal trade"
+            }
+        }
+    },
+    "searchClear": "Clear search",
+    "@searchClear": {
+        "description": "Tooltip for the button that clears the search query"
+    },
+
+    "filterTooltip": "Filter posts",
+    "@filterTooltip": {
+        "description": "Tooltip for the filter button in the app bar"
+    },
+    "filterTitle": "Minimum comments",
+    "@filterTitle": {
+        "description": "Title of the comment count filter bottom sheet"
+    },
+    "filterAnyComments": "Any number of comments",
+    "@filterAnyComments": {
+        "description": "Filter value meaning no comment count restriction"
+    },
+    "filterMinComments": "{count,plural, =1{1+ comment} other{{count}+ comments}}",
+    "@filterMinComments": {
+        "description": "Selected minimum comment count",
+        "placeholders": {
+            "count": {
+                "type": "int",
+                "example": "25"
+            }
+        }
+    },
+    "filterApply": "Apply",
+    "@filterApply": {
+        "description": "Button that applies the chosen filter and closes the sheet"
+    },
+    "filterClear": "Clear comment filter",
+    "@filterClear": {
+        "description": "Tooltip for the button that removes the comment filter"
+    },
+
+    "themeTooltipSystem": "Theme: match system",
+    "@themeTooltipSystem": {
+        "description": "Tooltip when the app follows the system theme"
+    },
+    "themeTooltipLight": "Theme: light",
+    "@themeTooltipLight": {
+        "description": "Tooltip when the app is forced to the light theme"
+    },
+    "themeTooltipDark": "Theme: dark",
+    "@themeTooltipDark": {
+        "description": "Tooltip when the app is forced to the dark theme"
+    },
+
+    "errorTitle": "Something went wrong",
+    "@errorTitle": {
+        "description": "Headline of the generic error state"
+    },
+    "errorNetwork": "Could not reach LessWrong. Check your connection and try again.",
+    "@errorNetwork": {
+        "description": "Message shown when the device cannot reach the server"
+    },
+    "errorServer": "LessWrong returned an unexpected response.",
+    "@errorServer": {
+        "description": "Message shown when the server responds with an error"
+    },
+    "errorUnknown": "An unexpected error occurred.",
+    "@errorUnknown": {
+        "description": "Message shown for errors we cannot classify"
+    },
+    "retry": "Try again",
+    "@retry": {
+        "description": "Button that retries the failed request"
+    },
+
+    "postsEmptyTitle": "Nothing here yet",
+    "@postsEmptyTitle": {
+        "description": "Headline shown when a feed returns no posts"
+    },
+    "postsEmptySubtitle": "This feed did not return any posts.",
+    "@postsEmptySubtitle": {
+        "description": "Body shown when a feed returns no posts"
+    },
+    "postsFilteredEmptyTitle": "No matching posts",
+    "@postsFilteredEmptyTitle": {
+        "description": "Headline shown when filters hide every loaded post"
+    },
+    "postsFilteredEmptySubtitle": "None of the posts loaded so far match your filters.",
+    "@postsFilteredEmptySubtitle": {
+        "description": "Body shown when filters hide every loaded post"
+    },
+    "postsLoadMore": "Load more posts",
+    "@postsLoadMore": {
+        "description": "Button that fetches the next page of posts"
+    },
+    "searchEmptyTitle": "No results",
+    "@searchEmptyTitle": {
+        "description": "Headline shown when a search returns nothing"
+    },
+    "searchEmptySubtitle": "No posts match “{query}”.",
+    "@searchEmptySubtitle": {
+        "description": "Body shown when a search returns nothing",
+        "placeholders": {
+            "query": {
+                "type": "String",
+                "example": "acausal trade"
+            }
+        }
+    },
+
+    "postKarma": "{count} karma",
+    "@postKarma": {
+        "description": "Karma score with its unit",
+        "placeholders": {
+            "count": {
+                "type": "int",
+                "example": "142"
+            }
+        }
+    },
+    "postCommentCount": "{count,plural, =0{no comments} =1{1 comment} other{{count} comments}}",
+    "@postCommentCount": {
+        "description": "Number of comments on a post",
+        "placeholders": {
+            "count": {
+                "type": "int",
+                "example": "24"
+            }
+        }
+    },
+    "postReadingTime": "{minutes} min read",
+    "@postReadingTime": {
+        "description": "Estimated reading time for a post",
+        "placeholders": {
+            "minutes": {
+                "type": "int",
+                "example": "8"
+            }
+        }
+    },
+    "postByAuthor": "by {author}",
+    "@postByAuthor": {
+        "description": "Byline under a post title",
+        "placeholders": {
+            "author": {
+                "type": "String",
+                "example": "Eliezer Yudkowsky"
+            }
+        }
+    },
+    "postStatKarma": "karma",
+    "@postStatKarma": {
+        "description": "Caption under the karma figure in the post header"
+    },
+    "postStatVotes": "votes",
+    "@postStatVotes": {
+        "description": "Caption under the vote count in the post header"
+    },
+    "postStatComments": "comments",
+    "@postStatComments": {
+        "description": "Caption under the comment count in the post header"
+    },
+    "postStatWords": "words",
+    "@postStatWords": {
+        "description": "Caption under the word count in the post header"
+    },
+    "postOpenInBrowser": "Open on LessWrong",
+    "@postOpenInBrowser": {
+        "description": "Action that opens the post in the system browser"
+    },
+    "postOpenFailed": "Could not open the link.",
+    "@postOpenFailed": {
+        "description": "Snack bar shown when a URL cannot be launched"
+    },
+    "postEmptyBody": "This post has no readable content.",
+    "@postEmptyBody": {
+        "description": "Shown when a post's HTML body is empty"
+    },
+
+    "commentsTitle": "Comments",
+    "@commentsTitle": {
+        "description": "Section header above the comment thread"
+    },
+    "commentsEmpty": "No comments yet.",
+    "@commentsEmpty": {
+        "description": "Shown when a post has no comments"
+    },
+    "commentsLoadMore": "Load more comments ({loaded}/{total})",
+    "@commentsLoadMore": {
+        "description": "Button that fetches the next page of comments",
+        "placeholders": {
+            "loaded": {
+                "type": "int",
+                "example": "10"
+            },
+            "total": {
+                "type": "int",
+                "example": "48"
+            }
+        }
+    },
+    "commentCollapse": "Collapse thread",
+    "@commentCollapse": {
+        "description": "Tooltip for the control that hides a comment's replies"
+    },
+    "commentExpand": "Expand thread",
+    "@commentExpand": {
+        "description": "Tooltip for the control that reveals a comment's replies"
+    },
+    "commentRepliesHidden": "{count,plural, =1{1 reply hidden} other{{count} replies hidden}}",
+    "@commentRepliesHidden": {
+        "description": "Label on a collapsed comment showing how many replies are hidden",
+        "placeholders": {
+            "count": {
+                "type": "int",
+                "example": "3"
+            }
+        }
+    },
+
+    "timeAgoJustNow": "just now",
+    "@timeAgoJustNow": {
+        "description": "Relative timestamp for something that just happened"
+    },
+    "timeAgoMinutes": "{count,plural, =1{1 minute ago} other{{count} minutes ago}}",
+    "@timeAgoMinutes": {
+        "description": "Relative timestamp in minutes",
+        "placeholders": {
+            "count": {
+                "type": "int",
+                "example": "5"
+            }
+        }
+    },
+    "timeAgoHours": "{count,plural, =1{1 hour ago} other{{count} hours ago}}",
+    "@timeAgoHours": {
+        "description": "Relative timestamp in hours",
+        "placeholders": {
+            "count": {
+                "type": "int",
+                "example": "5"
+            }
+        }
+    },
+    "timeAgoDays": "{count,plural, =1{1 day ago} other{{count} days ago}}",
+    "@timeAgoDays": {
+        "description": "Relative timestamp in days",
+        "placeholders": {
+            "count": {
+                "type": "int",
+                "example": "5"
+            }
+        }
+    },
+    "timeAgoMonths": "{count,plural, =1{1 month ago} other{{count} months ago}}",
+    "@timeAgoMonths": {
+        "description": "Relative timestamp in months",
+        "placeholders": {
+            "count": {
+                "type": "int",
+                "example": "5"
+            }
+        }
+    },
+    "timeAgoYears": "{count,plural, =1{1 year ago} other{{count} years ago}}",
+    "@timeAgoYears": {
+        "description": "Relative timestamp in years",
+        "placeholders": {
+            "count": {
+                "type": "int",
+                "example": "5"
+            }
+        }
     }
 }

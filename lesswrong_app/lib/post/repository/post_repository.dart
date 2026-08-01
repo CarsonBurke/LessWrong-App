@@ -1,115 +1,32 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:lesswrong_app/post/models/models.dart';
+import 'package:lesswrong_app/post/repository/post_repository_exception.dart';
 
-class LessWrongPost {
-  const LessWrongPost({
-    required this.id,
-    required this.title,
-    required this.url,
-    required this.postedAt,
-    required this.baseScore,
-    required this.voteCount,
-    required this.commentCount,
-    required this.wordCount,
-    required this.authorName,
-    required this.htmlContent,
-    required this.plaintextDescription,
-  });
-
-  factory LessWrongPost.fromJson(Map<String, dynamic> json) {
-    final contents = json['contents'] as Map<String, dynamic>?;
-    final user = json['user'] as Map<String, dynamic>?;
-    return LessWrongPost(
-      id: json['_id'] as String,
-      title: json['title'] as String? ?? '',
-      url: json['url'] as String? ?? '',
-      postedAt: json['postedAt'] as String? ?? '',
-      baseScore: json['baseScore'] as int? ?? 0,
-      voteCount: json['voteCount'] as int? ?? 0,
-      commentCount: json['commentCount'] as int? ?? 0,
-      wordCount: contents?['wordCount'] as int? ?? 0,
-      authorName: user?['displayName'] as String? ?? 'Unknown',
-      htmlContent: contents?['html'] as String? ?? '',
-      plaintextDescription:
-          contents?['plaintextDescription'] as String? ?? '',
-    );
-  }
-
-  final String id;
-  final String title;
-  final String url;
-  final String postedAt;
-  final int baseScore;
-  final int voteCount;
-  final int commentCount;
-  final int wordCount;
-  final String authorName;
-  final String htmlContent;
-  final String plaintextDescription;
-}
-
-class LessWrongComment {
-  const LessWrongComment({
-    required this.id,
-    required this.postId,
-    required this.htmlContent,
-    required this.authorName,
-    required this.baseScore,
-    required this.voteCount,
-    required this.postedAt,
-    required this.parentCommentId,
-  });
-
-  factory LessWrongComment.fromJson(Map<String, dynamic> json) {
-    final contents = json['contents'] as Map<String, dynamic>?;
-    final user = json['user'] as Map<String, dynamic>?;
-    return LessWrongComment(
-      id: json['_id'] as String,
-      postId: json['postId'] as String? ?? '',
-      htmlContent: contents?['html'] as String? ?? '',
-      authorName: user?['displayName'] as String? ?? 'Unknown',
-      baseScore: json['baseScore'] as int? ?? 0,
-      voteCount: json['voteCount'] as int? ?? 0,
-      postedAt: json['postedAt'] as String? ?? '',
-      parentCommentId: json['parentCommentId'] as String?,
-    );
-  }
-
-  final String id;
-  final String postId;
-  final String htmlContent;
-  final String authorName;
-  final int baseScore;
-  final int voteCount;
-  final String postedAt;
-  final String? parentCommentId;
-
-  bool get isTopLevel => parentCommentId == null;
-}
-
-class PostsPage {
-  const PostsPage({required this.posts, required this.totalCount});
-
-  final List<LessWrongPost> posts;
-  final int totalCount;
-
-  bool get hasMore => posts.length < totalCount;
-}
-
-class CommentsPage {
-  const CommentsPage({required this.comments, required this.totalCount});
-
-  final List<LessWrongComment> comments;
-  final int totalCount;
-
-  bool get hasMore => comments.length < totalCount;
-}
-
+/// Reads posts and comments from lesswrong.com.
+///
+/// LessWrong's public GraphQL gateway answers with a normalised Apollo store:
+/// records are hoisted into a `storeDelta` map and referenced from the result
+/// tree by `{"$ref": "..."}` pointers. [_resolveRefs] rehydrates that into
+/// plain nested JSON before it reaches the models.
+///
+/// Every failure is translated into a [PostRepositoryException] so callers
+/// never have to reason about transport-level errors.
 class PostRepository {
   PostRepository({http.Client? client}) : _client = client ?? http.Client();
 
-  static const _endpoint = 'https://www.lesswrong.com/api/streamGraphql';
+  static final Uri _endpoint = Uri.https(
+    'www.lesswrong.com',
+    '/api/streamGraphql',
+  );
+  static final Uri _searchEndpoint = Uri.https(
+    'www.lesswrong.com',
+    '/api/search',
+  );
+
+  static const _timeout = Duration(seconds: 20);
 
   static const _singlePostQuery = r'''
 query PostsPageWrapper($documentId: String) {
@@ -206,204 +123,247 @@ query multiCommentDefaultQuery($input: MultiCommentInput) {
 
   final http.Client _client;
 
-  Map<String, dynamic> _resolveRefs(
-    Map<String, dynamic> obj,
-    Map<String, dynamic> storeDelta,
-  ) {
-    final resolved = <String, dynamic>{};
-    for (final entry in obj.entries) {
-      final value = entry.value;
-      if (value is Map<String, dynamic> && value.containsKey(r'$ref')) {
-        final ref = value[r'$ref'] as String;
-        final refData = storeDelta[ref];
-        if (refData is Map<String, dynamic>) {
-          resolved[entry.key] = _resolveRefs(refData, storeDelta);
-        } else {
-          resolved[entry.key] = value;
-        }
-      } else if (value is Map<String, dynamic>) {
-        resolved[entry.key] = _resolveRefs(value, storeDelta);
-      } else if (value is List) {
-        resolved[entry.key] = value.map((item) {
-          if (item is Map<String, dynamic>) {
-            if (item.containsKey(r'$ref')) {
-              final ref = item[r'$ref'] as String;
-              final refData = storeDelta[ref];
-              if (refData is Map<String, dynamic>) {
-                return _resolveRefs(refData, storeDelta);
-              }
-              return item;
-            }
-            return _resolveRefs(item, storeDelta);
-          }
-          return item;
-        }).toList();
-      } else {
-        resolved[entry.key] = value;
-      }
-    }
-    return resolved;
-  }
-
-  List<dynamic> _parseResponse(http.Response response) {
-    if (response.statusCode != 200) {
-      throw Exception('HTTP ${response.statusCode}');
-    }
-    return jsonDecode(response.body) as List<dynamic>;
-  }
-
+  /// Fetches one page of posts for the given feed [view].
+  ///
+  /// A `null` [view] requests LessWrong's default enriched frontpage.
   Future<PostsPage> fetchPosts({
     required int limit,
     int offset = 0,
-    String? searchQuery,
     String? view,
   }) async {
-    final terms = <String, dynamic>{
-      'limit': limit,
-      'offset': offset,
-    };
-    if (searchQuery != null && searchQuery.isNotEmpty) {
-      terms['query'] = searchQuery;
-    }
-    if (view != null) {
-      terms['view'] = view;
-    }
-
-    final payload = jsonEncode([
-      {
-        'operationName': 'multiPostusePostQuery',
-        'variables': {
-          'input': {'terms': terms},
-          'enableTotal': true,
+    final body = await _postJson(
+      _endpoint,
+      operationName: 'multiPostusePostQuery',
+      payload: [
+        {
+          'operationName': 'multiPostusePostQuery',
+          'variables': {
+            'input': {
+              'terms': {'limit': limit, 'offset': offset, 'view': ?view},
+            },
+            'enableTotal': true,
+          },
+          'query': _postsQuery,
         },
-        'query': _postsQuery,
-      },
-    ]);
-
-    final response = await _client.post(
-      Uri.parse(_endpoint),
-      headers: {
-        ..._headers,
-        'x-apollo-operation-name': 'multiPostusePostQuery',
-      },
-      body: payload,
+      ],
     );
 
-    final body = _parseResponse(response);
-    final envelope = body[0] as Map<String, dynamic>;
-    final storeDelta =
-        envelope['storeDelta'] as Map<String, dynamic>? ?? {};
-
-    final resultData = (envelope['result'] as Map<String, dynamic>)['data']
-        as Map<String, dynamic>;
-    final postsData = resultData['posts'] as Map<String, dynamic>;
-    final totalCount = postsData['totalCount'] as int? ?? 0;
-    final results = postsData['results'] as List<dynamic>;
-
-    final posts = results.map((item) {
-      var postMap = item as Map<String, dynamic>;
-      if (postMap.containsKey(r'$ref')) {
-        final ref = postMap[r'$ref'] as String;
-        postMap = storeDelta[ref] as Map<String, dynamic>? ?? postMap;
-      }
-      final resolved = _resolveRefs(postMap, storeDelta);
-      return LessWrongPost.fromJson(resolved);
-    }).toList();
-
-    return PostsPage(posts: posts, totalCount: totalCount);
+    return _parse(body, (envelope) {
+      final storeDelta = _storeDelta(envelope);
+      final posts = _data(envelope)['posts'] as Map<String, dynamic>;
+      final results = posts['results'] as List<dynamic>;
+      return PostsPage(
+        items: results
+            .map((item) => Post.fromJson(_record(item, storeDelta)))
+            .toList(),
+        totalCount: posts['totalCount'] as int? ?? results.length,
+      );
+    });
   }
 
-  Future<LessWrongPost> fetchPost(String postId) async {
-    final payload = jsonEncode([
-      {
-        'operationName': 'PostsPageWrapper',
-        'variables': {'documentId': postId},
-        'query': _singlePostQuery,
-      },
-    ]);
+  /// Searches the post index.
+  ///
+  /// Hits are lightweight: they carry no body, so [fetchPost] is still needed
+  /// before a result can be read.
+  Future<PostsPage> searchPosts({
+    required String query,
+    required int limit,
+    int page = 0,
+  }) async {
+    final body = await _postJson(
+      _searchEndpoint,
+      payload: [
+        {
+          'indexName': 'posts',
+          'params': {'query': query, 'hitsPerPage': limit, 'page': page},
+        },
+      ],
+    );
 
-    final response = await _client.post(
-      Uri.parse(_endpoint),
-      headers: {
-        ..._headers,
+    return _parse(body, (result) {
+      final hits = result['hits'] as List<dynamic>? ?? const [];
+      return PostsPage(
+        items: hits
+            .map((hit) => Post.fromSearchHit(hit as Map<String, dynamic>))
+            .toList(),
+        totalCount: result['nbHits'] as int? ?? hits.length,
+      );
+    });
+  }
+
+  /// Fetches a single post, including its rendered HTML body.
+  Future<Post> fetchPost(String postId) async {
+    final body = await _postJson(
+      _endpoint,
+      operationName: 'PostsPageWrapper',
+      extraHeaders: {
         'Referer': 'https://www.lesswrong.com/posts/$postId',
         'request-origin-path': '/posts/$postId',
-        'x-apollo-operation-name': 'PostsPageWrapper',
       },
-      body: payload,
+      payload: [
+        {
+          'operationName': 'PostsPageWrapper',
+          'variables': {'documentId': postId},
+          'query': _singlePostQuery,
+        },
+      ],
     );
 
-    final body = _parseResponse(response);
-    final envelope = body[0] as Map<String, dynamic>;
-    final storeDelta =
-        envelope['storeDelta'] as Map<String, dynamic>? ?? {};
-
-    final resultData = (envelope['result'] as Map<String, dynamic>)['data']
-        as Map<String, dynamic>;
-    final postResult = (resultData['post'] as Map<String, dynamic>)['result']
-        as Map<String, dynamic>;
-    final ref = postResult[r'$ref'] as String;
-
-    final postData = storeDelta[ref] as Map<String, dynamic>? ?? {};
-    final resolved = _resolveRefs(postData, storeDelta);
-
-    return LessWrongPost.fromJson(resolved);
+    return _parse(body, (envelope) {
+      final storeDelta = _storeDelta(envelope);
+      final post = _data(envelope)['post'] as Map<String, dynamic>;
+      return Post.fromJson(_record(post['result'], storeDelta));
+    });
   }
 
+  /// Fetches one page of comments for [postId], highest scoring first.
   Future<CommentsPage> fetchComments({
     required String postId,
     required int limit,
     int offset = 0,
   }) async {
-    final payload = jsonEncode([
-      {
-        'operationName': 'multiCommentDefaultQuery',
-        'variables': {
-          'input': {
-            'terms': {
-              'view': 'postCommentsTop',
-              'postId': postId,
-              'limit': limit,
-              'offset': offset,
+    final body = await _postJson(
+      _endpoint,
+      operationName: 'multiCommentDefaultQuery',
+      payload: [
+        {
+          'operationName': 'multiCommentDefaultQuery',
+          'variables': {
+            'input': {
+              'terms': {
+                'view': 'postCommentsTop',
+                'postId': postId,
+                'limit': limit,
+                'offset': offset,
+              },
+              'enableTotal': true,
             },
-            'enableTotal': true,
           },
+          'query': _commentsQuery,
         },
-        'query': _commentsQuery,
-      },
-    ]);
-
-    final response = await _client.post(
-      Uri.parse(_endpoint),
-      headers: {
-        ..._headers,
-        'x-apollo-operation-name': 'multiCommentDefaultQuery',
-      },
-      body: payload,
+      ],
     );
 
-    final body = _parseResponse(response);
-    final envelope = body[0] as Map<String, dynamic>;
-    final storeDelta =
-        envelope['storeDelta'] as Map<String, dynamic>? ?? {};
+    return _parse(body, (envelope) {
+      final storeDelta = _storeDelta(envelope);
+      final comments = _data(envelope)['comments'] as Map<String, dynamic>;
+      final results = comments['results'] as List<dynamic>;
+      return CommentsPage(
+        items: results
+            .map((item) => Comment.fromJson(_record(item, storeDelta)))
+            .toList(),
+        totalCount: comments['totalCount'] as int? ?? results.length,
+      );
+    });
+  }
 
-    final resultData = (envelope['result'] as Map<String, dynamic>)['data']
-        as Map<String, dynamic>;
-    final commentsData = resultData['comments'] as Map<String, dynamic>;
-    final totalCount = commentsData['totalCount'] as int? ?? 0;
-    final results = commentsData['results'] as List<dynamic>;
+  /// Releases the underlying HTTP connection pool.
+  void close() => _client.close();
 
-    final comments = results.map((item) {
-      var commentMap = item as Map<String, dynamic>;
-      if (commentMap.containsKey(r'$ref')) {
-        final ref = commentMap[r'$ref'] as String;
-        commentMap =
-            storeDelta[ref] as Map<String, dynamic>? ?? commentMap;
-      }
-      final resolved = _resolveRefs(commentMap, storeDelta);
-      return LessWrongComment.fromJson(resolved);
-    }).toList();
+  // ------------------------------------------------------------- transport
 
-    return CommentsPage(comments: comments, totalCount: totalCount);
+  /// Posts [payload] and returns the first element of the JSON array the API
+  /// answers with, translating every failure into a typed exception.
+  Future<Map<String, dynamic>> _postJson(
+    Uri uri, {
+    required List<Object?> payload,
+    String? operationName,
+    Map<String, String> extraHeaders = const {},
+  }) async {
+    final http.Response response;
+    try {
+      response = await _client
+          .post(
+            uri,
+            headers: {
+              ..._headers,
+              'x-apollo-operation-name': ?operationName,
+              ...extraHeaders,
+            },
+            body: jsonEncode(payload),
+          )
+          .timeout(_timeout);
+    } on Exception catch (error, stackTrace) {
+      throw NetworkException(error, stackTrace);
+    }
+
+    if (response.statusCode != 200) {
+      throw ServerException(
+        response.statusCode,
+        'HTTP ${response.statusCode}',
+        StackTrace.current,
+      );
+    }
+
+    try {
+      final decoded = jsonDecode(response.body) as List<dynamic>;
+      return decoded.first as Map<String, dynamic>;
+    } on Object catch (error, stackTrace) {
+      throw MalformedResponseException(error, stackTrace);
+    }
+  }
+
+  // --------------------------------------------------------------- parsing
+
+  /// Runs [parser] over an already decoded envelope, converting any shape
+  /// mismatch into a [MalformedResponseException].
+  T _parse<T>(
+    Map<String, dynamic> envelope,
+    T Function(Map<String, dynamic> envelope) parser,
+  ) {
+    try {
+      return parser(envelope);
+    } on Object catch (error, stackTrace) {
+      throw MalformedResponseException(error, stackTrace);
+    }
+  }
+
+  Map<String, dynamic> _storeDelta(Map<String, dynamic> envelope) =>
+      envelope['storeDelta'] as Map<String, dynamic>? ?? const {};
+
+  Map<String, dynamic> _data(Map<String, dynamic> envelope) =>
+      (envelope['result'] as Map<String, dynamic>)['data']
+          as Map<String, dynamic>;
+
+  /// Turns a value that may be a `$ref` pointer into a fully resolved record.
+  Map<String, dynamic> _record(
+    Object? value,
+    Map<String, dynamic> storeDelta,
+  ) {
+    var record = value! as Map<String, dynamic>;
+    final ref = record[r'$ref'];
+    if (ref is String) {
+      record = storeDelta[ref] as Map<String, dynamic>? ?? record;
+    }
+    return _resolveRefs(record, storeDelta);
+  }
+
+  /// Recursively replaces `{"$ref": id}` pointers with the record they name.
+  Map<String, dynamic> _resolveRefs(
+    Map<String, dynamic> object,
+    Map<String, dynamic> storeDelta,
+  ) {
+    final resolved = <String, dynamic>{};
+    for (final entry in object.entries) {
+      resolved[entry.key] = _resolveValue(entry.value, storeDelta);
+    }
+    return resolved;
+  }
+
+  Object? _resolveValue(Object? value, Map<String, dynamic> storeDelta) {
+    if (value is List) {
+      return value.map((item) => _resolveValue(item, storeDelta)).toList();
+    }
+    if (value is! Map<String, dynamic>) {
+      return value;
+    }
+    final ref = value[r'$ref'];
+    if (ref is String) {
+      final target = storeDelta[ref];
+      return target is Map<String, dynamic>
+          ? _resolveRefs(target, storeDelta)
+          : value;
+    }
+    return _resolveRefs(value, storeDelta);
   }
 }

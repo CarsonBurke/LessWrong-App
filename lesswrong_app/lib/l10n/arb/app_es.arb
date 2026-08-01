@@ -1,7 +1,68 @@
 {
     "@@locale": "es",
-    "counterAppBarTitle": "Contador",
-    "@counterAppBarTitle": {
-        "description": "Texto mostrado en la AppBar de la página del contador"
-    }
+
+    "appTitle": "LessWrong",
+
+    "postsTabEnriched": "Destacado",
+    "postsTabLatest": "Reciente",
+    "postsTabCurated": "Seleccionado",
+    "postsTabTop": "Top",
+
+    "searchTooltip": "Buscar",
+    "searchHint": "Buscar en LessWrong…",
+    "searchPrompt": "Busca publicaciones por título o contenido",
+    "searchFor": "Buscar “{query}”",
+    "searchChipLabel": "Búsqueda: {query}",
+    "searchClear": "Borrar la búsqueda",
+
+    "filterTooltip": "Filtrar publicaciones",
+    "filterTitle": "Comentarios mínimos",
+    "filterAnyComments": "Cualquier número de comentarios",
+    "filterMinComments": "{count,plural, =1{1+ comentario} other{{count}+ comentarios}}",
+    "filterApply": "Aplicar",
+    "filterClear": "Quitar el filtro de comentarios",
+
+    "themeTooltipSystem": "Tema: según el sistema",
+    "themeTooltipLight": "Tema: claro",
+    "themeTooltipDark": "Tema: oscuro",
+
+    "errorTitle": "Algo salió mal",
+    "errorNetwork": "No se pudo conectar con LessWrong. Revisa tu conexión e inténtalo de nuevo.",
+    "errorServer": "LessWrong devolvió una respuesta inesperada.",
+    "errorUnknown": "Se produjo un error inesperado.",
+    "retry": "Reintentar",
+
+    "postsEmptyTitle": "Aquí no hay nada todavía",
+    "postsEmptySubtitle": "Esta sección no devolvió ninguna publicación.",
+    "postsFilteredEmptyTitle": "Sin publicaciones coincidentes",
+    "postsFilteredEmptySubtitle": "Ninguna de las publicaciones cargadas coincide con tus filtros.",
+    "postsLoadMore": "Cargar más publicaciones",
+    "searchEmptyTitle": "Sin resultados",
+    "searchEmptySubtitle": "Ninguna publicación coincide con “{query}”.",
+
+    "postKarma": "{count} de karma",
+    "postCommentCount": "{count,plural, =0{sin comentarios} =1{1 comentario} other{{count} comentarios}}",
+    "postReadingTime": "{minutes} min de lectura",
+    "postByAuthor": "por {author}",
+    "postStatKarma": "karma",
+    "postStatVotes": "votos",
+    "postStatComments": "comentarios",
+    "postStatWords": "palabras",
+    "postOpenInBrowser": "Abrir en LessWrong",
+    "postOpenFailed": "No se pudo abrir el enlace.",
+    "postEmptyBody": "Esta publicación no tiene contenido legible.",
+
+    "commentsTitle": "Comentarios",
+    "commentsEmpty": "Todavía no hay comentarios.",
+    "commentsLoadMore": "Cargar más comentarios ({loaded}/{total})",
+    "commentCollapse": "Contraer el hilo",
+    "commentExpand": "Expandir el hilo",
+    "commentRepliesHidden": "{count,plural, =1{1 respuesta oculta} other{{count} respuestas ocultas}}",
+
+    "timeAgoJustNow": "ahora mismo",
+    "timeAgoMinutes": "{count,plural, =1{hace 1 minuto} other{hace {count} minutos}}",
+    "timeAgoHours": "{count,plural, =1{hace 1 hora} other{hace {count} horas}}",
+    "timeAgoDays": "{count,plural, =1{hace 1 día} other{hace {count} días}}",
+    "timeAgoMonths": "{count,plural, =1{hace 1 mes} other{hace {count} meses}}",
+    "timeAgoYears": "{count,plural, =1{hace 1 año} other{hace {count} años}}"
 }

@@ -1,52 +1,69 @@
 import 'package:bloc/bloc.dart';
 import 'package:lesswrong_app/post/cubit/comments_state.dart';
 import 'package:lesswrong_app/post/repository/post_repository.dart';
+import 'package:lesswrong_app/post/repository/post_repository_exception.dart';
 
+/// Loads a post's comments, one page at a time.
 class CommentsCubit extends Cubit<CommentsState> {
-  CommentsCubit({required PostRepository repository})
-      : _repository = repository,
-        super(const CommentsState());
+  CommentsCubit({
+    required PostRepository repository,
+    required String postId,
+    int pageSize = 25,
+  }) : _repository = repository,
+       _postId = postId,
+       _pageSize = pageSize,
+       super(const CommentsState());
 
   final PostRepository _repository;
-  static const _pageSize = 10;
+  final String _postId;
+  final int _pageSize;
 
-  Future<void> fetchComments(String postId) async {
-    emit(state.copyWith(status: CommentsStatus.loading));
+  /// Loads the first page of comments.
+  Future<void> fetchComments() async {
+    emit(state.copyWith(status: CommentsStatus.loading, clearError: true));
     try {
       final page = await _repository.fetchComments(
-        postId: postId,
+        postId: _postId,
         limit: _pageSize,
       );
+      if (isClosed) return;
       emit(
         state.copyWith(
           status: CommentsStatus.success,
-          comments: page.comments,
+          comments: page.items,
           totalCount: page.totalCount,
         ),
       );
-    } on Exception catch (e) {
-      emit(state.copyWith(status: CommentsStatus.failure, error: '$e'));
+    } on PostRepositoryException catch (error) {
+      if (isClosed) return;
+      emit(state.copyWith(status: CommentsStatus.failure, error: error));
     }
   }
 
-  Future<void> fetchMore(String postId) async {
-    if (!state.hasMore || state.status == CommentsStatus.loading) return;
-    emit(state.copyWith(status: CommentsStatus.loading));
+  /// Appends the next page of comments.
+  Future<void> fetchMore() async {
+    if (state.isLoadingMore || !state.hasMore) return;
+    if (state.status == CommentsStatus.loading) return;
+
+    emit(state.copyWith(isLoadingMore: true, clearError: true));
     try {
       final page = await _repository.fetchComments(
-        postId: postId,
+        postId: _postId,
         limit: _pageSize,
         offset: state.comments.length,
       );
+      if (isClosed) return;
       emit(
         state.copyWith(
           status: CommentsStatus.success,
-          comments: [...state.comments, ...page.comments],
+          comments: [...state.comments, ...page.items],
           totalCount: page.totalCount,
+          isLoadingMore: false,
         ),
       );
-    } on Exception catch (e) {
-      emit(state.copyWith(status: CommentsStatus.failure, error: '$e'));
+    } on PostRepositoryException catch (error) {
+      if (isClosed) return;
+      emit(state.copyWith(isLoadingMore: false, error: error));
     }
   }
 }
