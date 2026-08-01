@@ -1,0 +1,133 @@
+name: Android release APK
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  FLUTTER_VERSION: 3.44.2
+
+jobs:
+  build-apk:
+    name: Build signed production APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+        working-directory: lesswrong_app
+
+    steps:
+      - name: Check out release source
+        uses: actions/checkout@v6
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+          cache-dependency-path: |
+            lesswrong_app/android/*.gradle*
+            lesswrong_app/android/app/*.gradle*
+            lesswrong_app/android/gradle/wrapper/gradle-wrapper.properties
+
+      - name: Install Flutter
+        run: |
+          git clone --depth 1 --branch "$FLUTTER_VERSION" \
+            https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+
+      - name: Resolve dependencies
+        run: |
+          flutter config --no-analytics
+          flutter pub get
+
+      - name: Validate signing secrets
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_ALIAS: ${{ secrets.ANDROID_KEYSTORE_ALIAS }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEYSTORE_PRIVATE_KEY_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PRIVATE_KEY_PASSWORD }}
+        run: |
+          for secret_name in \
+            ANDROID_KEYSTORE_BASE64 \
+            ANDROID_KEYSTORE_ALIAS \
+            ANDROID_KEYSTORE_PASSWORD \
+            ANDROID_KEYSTORE_PRIVATE_KEY_PASSWORD
+          do
+            if [[ -z "${!secret_name}" ]]; then
+              echo "::error::Missing repository secret: $secret_name"
+              exit 1
+            fi
+          done
+
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" \
+            | base64 --decode > "$RUNNER_TEMP/lesswrong-upload-key.jks"
+
+      - name: Analyze and test
+        run: |
+          flutter analyze --no-pub
+          flutter test --no-pub
+
+      - name: Build production APK
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/lesswrong-upload-key.jks
+          ANDROID_KEYSTORE_ALIAS: ${{ secrets.ANDROID_KEYSTORE_ALIAS }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEYSTORE_PRIVATE_KEY_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PRIVATE_KEY_PASSWORD }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          build_args=(
+            apk
+            --release
+            --flavor production
+            --target lib/main_production.dart
+            --build-number "$GITHUB_RUN_NUMBER"
+          )
+
+          release_version="${RELEASE_TAG#v}"
+          if [[ "$GITHUB_EVENT_NAME" == "release" \
+            && "$release_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            build_args+=(--build-name "$release_version")
+          fi
+
+          flutter build "${build_args[@]}"
+
+      - name: Prepare release files
+        run: |
+          mkdir -p build/release
+          cp build/app/outputs/flutter-apk/app-production-release.apk \
+            build/release/LessWrong-App.apk
+          cd build/release
+          sha256sum LessWrong-App.apk > LessWrong-App.apk.sha256
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LessWrong-App-${{ github.event.release.tag_name || github.run_number }}
+          path: |
+            lesswrong_app/build/release/LessWrong-App.apk
+            lesswrong_app/build/release/LessWrong-App.apk.sha256
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+
+      - name: Attach APK to GitHub Release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          gh release upload "$RELEASE_TAG" \
+            build/release/LessWrong-App.apk \
+            build/release/LessWrong-App.apk.sha256 \
+            --clobber
