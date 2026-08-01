@@ -14,6 +14,13 @@ class PostsListCubit extends Cubit<PostsListState> {
   final PostRepository _repository;
   final int _pageSize;
 
+  /// Identifies the feed/search generation currently shown by the cubit.
+  ///
+  /// A first-page load supersedes every request for the previous generation.
+  /// Pagination captures this value so an old page cannot be appended after a
+  /// tab switch, search, refresh, or retry has started.
+  int _feedGeneration = 0;
+
   /// Loads the first page, showing a full-screen loading state.
   Future<void> fetchPosts() => _loadFirstPage(showSpinner: true);
 
@@ -27,20 +34,26 @@ class PostsListCubit extends Cubit<PostsListState> {
     if (state.isLoadingMore || !state.hasMore) return;
     if (state.status == PostsListStatus.loading) return;
 
+    final generation = _feedGeneration;
+    final requestState = state;
     emit(state.copyWith(isLoadingMore: true, clearError: true));
     try {
-      final page = await _fetchPage(offset: state.posts.length);
-      if (isClosed) return;
+      final page = await _fetchPage(
+        offset: requestState.posts.length,
+        searchQuery: requestState.searchQuery,
+        view: requestState.activeView,
+      );
+      if (isClosed || generation != _feedGeneration) return;
       emit(
         state.copyWith(
           status: PostsListStatus.success,
-          posts: [...state.posts, ...page.items],
+          posts: [...requestState.posts, ...page.items],
           totalCount: page.totalCount,
           isLoadingMore: false,
         ),
       );
     } on PostRepositoryException catch (error) {
-      if (isClosed) return;
+      if (isClosed || generation != _feedGeneration) return;
       emit(state.copyWith(isLoadingMore: false, error: error));
     }
   }
@@ -49,7 +62,14 @@ class PostsListCubit extends Cubit<PostsListState> {
   /// empty.
   Future<void> search(String query) async {
     if (query == state.searchQuery) return;
-    emit(state.copyWith(searchQuery: query, posts: const [], totalCount: 0));
+    emit(
+      state.copyWith(
+        searchQuery: query,
+        posts: const [],
+        totalCount: 0,
+        isLoadingMore: false,
+      ),
+    );
     await fetchPosts();
   }
 
@@ -71,21 +91,29 @@ class PostsListCubit extends Cubit<PostsListState> {
         posts: const [],
         totalCount: 0,
         searchQuery: '',
+        isLoadingMore: false,
       ),
     );
     await fetchPosts();
   }
 
   Future<void> _loadFirstPage({required bool showSpinner}) async {
+    final generation = ++_feedGeneration;
+    final requestState = state;
     emit(
       state.copyWith(
         status: showSpinner ? PostsListStatus.loading : null,
         clearError: true,
+        isLoadingMore: false,
       ),
     );
     try {
-      final page = await _fetchPage(offset: 0);
-      if (isClosed) return;
+      final page = await _fetchPage(
+        offset: 0,
+        searchQuery: requestState.searchQuery,
+        view: requestState.activeView,
+      );
+      if (isClosed || generation != _feedGeneration) return;
       emit(
         state.copyWith(
           status: PostsListStatus.success,
@@ -95,7 +123,7 @@ class PostsListCubit extends Cubit<PostsListState> {
         ),
       );
     } on PostRepositoryException catch (error) {
-      if (isClosed) return;
+      if (isClosed || generation != _feedGeneration) return;
       // Only a load with nothing to fall back on should take over the whole
       // page; a failed refresh keeps the posts that are already visible.
       emit(
@@ -104,15 +132,20 @@ class PostsListCubit extends Cubit<PostsListState> {
               ? PostsListStatus.failure
               : PostsListStatus.success,
           error: error,
+          isLoadingMore: false,
         ),
       );
     }
   }
 
-  Future<PostsPage> _fetchPage({required int offset}) {
-    if (state.isSearching) {
+  Future<PostsPage> _fetchPage({
+    required int offset,
+    required String searchQuery,
+    required PostsView view,
+  }) {
+    if (searchQuery.isNotEmpty) {
       return _repository.searchPosts(
-        query: state.searchQuery,
+        query: searchQuery,
         limit: _pageSize,
         page: offset ~/ _pageSize,
       );
@@ -120,7 +153,7 @@ class PostsListCubit extends Cubit<PostsListState> {
     return _repository.fetchPosts(
       limit: _pageSize,
       offset: offset,
-      view: state.activeView.term,
+      view: view.term,
     );
   }
 }

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:lesswrong_app/app/cubit/theme_cubit.dart';
@@ -81,7 +82,7 @@ class PostsListView extends StatelessWidget {
             final cubit = context.read<PostsListCubit>();
 
             if (state.isInitialLoading) {
-              return const Center(child: CircularProgressIndicator());
+              return const Center(child: BrandedProgressIndicator());
             }
 
             if (state.status == PostsListStatus.failure &&
@@ -102,7 +103,7 @@ class PostsListView extends StatelessWidget {
                     onClearMinComments: () => cubit.setMinComments(0),
                   ),
                 Expanded(
-                  child: RefreshIndicator(
+                  child: _BrandedRefreshIndicator(
                     onRefresh: cubit.refresh,
                     child: _PostsList(state: state),
                   ),
@@ -112,6 +113,63 @@ class PostsListView extends StatelessWidget {
           },
         ),
       ),
+    );
+  }
+}
+
+class _BrandedRefreshIndicator extends StatefulWidget {
+  const _BrandedRefreshIndicator({
+    required this.onRefresh,
+    required this.child,
+  });
+
+  final RefreshCallback onRefresh;
+  final Widget child;
+
+  @override
+  State<_BrandedRefreshIndicator> createState() =>
+      _BrandedRefreshIndicatorState();
+}
+
+class _BrandedRefreshIndicatorState extends State<_BrandedRefreshIndicator> {
+  RefreshIndicatorStatus? _status;
+
+  bool get _isVisible => switch (_status) {
+    RefreshIndicatorStatus.drag ||
+    RefreshIndicatorStatus.armed ||
+    RefreshIndicatorStatus.snap ||
+    RefreshIndicatorStatus.refresh => true,
+    _ => false,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        RefreshIndicator.noSpinner(
+          onRefresh: widget.onRefresh,
+          onStatusChange: (status) {
+            if (status != _status) setState(() => _status = status);
+          },
+          child: widget.child,
+        ),
+        IgnorePointer(
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 180),
+              child: _isVisible
+                  ? const Padding(
+                      key: ValueKey(true),
+                      padding: EdgeInsets.only(top: 12),
+                      child: BrandedProgressIndicator(size: 38),
+                    )
+                  : const SizedBox.shrink(key: ValueKey(false)),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -164,6 +222,11 @@ class _PostsList extends StatelessWidget {
       },
       child: ReadableWidth(
         child: ListView.separated(
+          physics: const AlwaysScrollableScrollPhysics(),
+          scrollCacheExtent: const ScrollCacheExtent.pixels(
+            PostsListView._prefetchExtent,
+          ),
+          addAutomaticKeepAlives: false,
           padding: EdgeInsets.zero,
           itemCount: posts.length + (state.isLoadingMore ? 1 : 0),
           separatorBuilder: (_, _) => const Divider(height: 1),

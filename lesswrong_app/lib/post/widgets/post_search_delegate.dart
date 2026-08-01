@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lesswrong_app/l10n/l10n.dart';
 import 'package:lesswrong_app/theme/theme.dart';
+import 'package:lesswrong_app/widgets/branded_progress_indicator.dart';
 
 /// Search experience for the post feed.
 ///
@@ -61,7 +62,7 @@ class PostSearchDelegate extends SearchDelegate<String?> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (context.mounted) close(context, query);
     });
-    return const Center(child: CircularProgressIndicator());
+    return const Center(child: BrandedProgressIndicator());
   }
 
   @override

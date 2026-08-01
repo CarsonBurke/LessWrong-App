@@ -21,25 +21,27 @@ class PostBodySliver extends StatefulWidget {
 }
 
 class _PostBodySliverState extends State<PostBodySliver> {
-  late List<String> _chunks = splitHtml(widget.html);
+  late List<HtmlChunk> _chunks = parseHtmlChunks(widget.html);
 
   @override
   void didUpdateWidget(covariant PostBodySliver oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.html != widget.html) {
-      _chunks = splitHtml(widget.html);
+      _chunks = parseHtmlChunks(widget.html);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return SliverList.builder(
+      addAutomaticKeepAlives: false,
       itemCount: _chunks.length,
-      itemBuilder: (context, index) => RepaintBoundary(
-        child: ReadableWidth(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-            child: HtmlContent(data: _chunks[index]),
+      itemBuilder: (context, index) => ReadableWidth(
+        key: ValueKey(index),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+          child: HtmlContent.fromElement(
+            documentElement: _chunks[index].documentElement,
           ),
         ),
       ),
@@ -52,30 +54,61 @@ class _PostBodySliverState extends State<PostBodySliver> {
 /// Small enough that a chunk lays out quickly, large enough that the list does
 /// not churn through hundreds of tiny children.
 @visibleForTesting
-const htmlChunkSize = 3;
+const htmlChunkSize = 6;
+
+/// A serializable view used by tests plus the parsed DOM used by the renderer.
+@visibleForTesting
+class HtmlChunk {
+  const HtmlChunk({required this.markup, required this.documentElement});
+
+  final String markup;
+  final dom.Element documentElement;
+}
 
 /// Splits [html] into chunks of whole top-level nodes.
 ///
 /// Nodes are never split apart, so each chunk stays valid markup on its own.
 @visibleForTesting
 List<String> splitHtml(String html) {
+  return parseHtmlChunks(html).map((chunk) => chunk.markup).toList();
+}
+
+/// Parses [html] once and groups its top-level nodes into renderable documents.
+///
+/// The earlier string-only implementation made `flutter_html` parse every
+/// chunk again just as it entered the viewport. Retaining these elements moves
+/// that work to the existing one-time split and removes a source of scroll
+/// hitching on long posts.
+@visibleForTesting
+List<HtmlChunk> parseHtmlChunks(String html) {
   if (html.trim().isEmpty) return const [];
 
   final fragment = html_parser.parseFragment(html);
-  final chunks = <String>[];
-  final buffer = StringBuffer();
-  var nodesInChunk = 0;
+  final chunks = <HtmlChunk>[];
+  final pendingNodes = <dom.Node>[];
 
-  for (final node in fragment.nodes) {
-    buffer.write(node is dom.Element ? node.outerHtml : node.text ?? '');
-    nodesInChunk++;
-    if (nodesInChunk >= htmlChunkSize) {
-      chunks.add(buffer.toString());
-      buffer.clear();
-      nodesInChunk = 0;
-    }
+  void flushChunk() {
+    if (pendingNodes.isEmpty) return;
+
+    final documentElement = dom.Element.tag('html');
+    final body = dom.Element.tag('body');
+    documentElement.append(body);
+    pendingNodes.forEach(body.append);
+    chunks.add(
+      HtmlChunk(
+        markup: body.innerHtml,
+        documentElement: documentElement,
+      ),
+    );
+    pendingNodes.clear();
   }
 
-  if (buffer.isNotEmpty) chunks.add(buffer.toString());
+  // Appending a node moves it out of the fragment, hence the defensive copy.
+  for (final node in List<dom.Node>.of(fragment.nodes)) {
+    pendingNodes.add(node);
+    if (pendingNodes.length >= htmlChunkSize) flushChunk();
+  }
+
+  flushChunk();
   return chunks;
 }

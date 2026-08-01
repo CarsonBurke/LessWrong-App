@@ -1,5 +1,8 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lesswrong_app/post/widgets/post_body_sliver.dart';
+
+import '../../helpers/helpers.dart';
 
 void main() {
   group('splitHtml', () {
@@ -14,14 +17,19 @@ void main() {
       );
 
       expect(chunks, hasLength(2));
-      expect(chunks.first, '<p>0</p><p>1</p><p>2</p>');
+      expect(
+        chunks.first,
+        List.generate(htmlChunkSize, (i) => '<p>$i</p>').join(),
+      );
     });
 
     test('keeps a trailing partial chunk', () {
-      final chunks = splitHtml('<p>a</p><p>b</p><p>c</p><p>d</p>');
+      final chunks = splitHtml(
+        List.generate(htmlChunkSize + 1, (i) => '<p>$i</p>').join(),
+      );
 
       expect(chunks, hasLength(2));
-      expect(chunks.last, '<p>d</p>');
+      expect(chunks.last, '<p>$htmlChunkSize</p>');
     });
 
     test('never splits a node across chunks', () {
@@ -35,6 +43,34 @@ void main() {
 
     test('preserves bare text nodes', () {
       expect(splitHtml('plain text').join(), contains('plain text'));
+    });
+
+    testWidgets('does not collapse percentage-width figure captions', (
+      tester,
+    ) async {
+      await tester.pumpApp(
+        const Scaffold(
+          body: SizedBox(
+            width: 320,
+            child: CustomScrollView(
+              slivers: [
+                PostBodySliver(
+                  html:
+                      '<figure style="width:26.123%">\n'
+                      '<figcaption><p>Alex Pretti, 2024.</p></figcaption>\n'
+                      '</figure>',
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      final caption = find.text('Alex Pretti, 2024.', findRichText: true);
+      expect(caption, findsOneWidget);
+      expect(tester.getSize(caption).width, greaterThan(100));
+      expect(tester.getSize(caption).height, lessThan(100));
     });
   });
 }

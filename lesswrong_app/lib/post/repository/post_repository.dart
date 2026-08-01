@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -15,7 +16,10 @@ import 'package:lesswrong_app/post/repository/post_repository_exception.dart';
 /// Every failure is translated into a [PostRepositoryException] so callers
 /// never have to reason about transport-level errors.
 class PostRepository {
-  PostRepository({http.Client? client}) : _client = client ?? http.Client();
+  PostRepository({http.Client? client, int postCacheCapacity = 12})
+    : assert(postCacheCapacity > 0, 'postCacheCapacity must be positive'),
+      _client = client ?? http.Client(),
+      _postCacheCapacity = postCacheCapacity;
 
   static final Uri _endpoint = Uri.https(
     'www.lesswrong.com',
@@ -122,6 +126,9 @@ query multiCommentDefaultQuery($input: MultiCommentInput) {
   };
 
   final http.Client _client;
+  final int _postCacheCapacity;
+  final LinkedHashMap<String, Post> _postCache = LinkedHashMap();
+  final Map<String, Future<Post>> _pendingPostRequests = {};
 
   /// Fetches one page of posts for the given feed [view].
   ///
@@ -191,8 +198,41 @@ query multiCommentDefaultQuery($input: MultiCommentInput) {
     });
   }
 
+  /// Returns a previously fetched full post and marks it recently used.
+  ///
+  /// The cache is intentionally process-local and bounded. It makes returning
+  /// to a post instant without retaining every long article for the lifetime
+  /// of the app.
+  Post? cachedPost(String postId) {
+    final post = _postCache.remove(postId);
+    if (post != null) _postCache[postId] = post;
+    return post;
+  }
+
   /// Fetches a single post, including its rendered HTML body.
-  Future<Post> fetchPost(String postId) async {
+  ///
+  /// Cached posts are returned without another network request. Concurrent
+  /// callers for the same uncached post also share one request.
+  Future<Post> fetchPost(String postId) {
+    final cached = cachedPost(postId);
+    if (cached != null) return Future.value(cached);
+
+    final pending = _pendingPostRequests[postId];
+    if (pending != null) return pending;
+
+    final request = _fetchPostFromNetwork(postId);
+    _pendingPostRequests[postId] = request;
+    unawaited(
+      request.then<void>(
+        (_) => _removePendingRequest(postId, request),
+        onError: (Object _, StackTrace _) =>
+            _removePendingRequest(postId, request),
+      ),
+    );
+    return request;
+  }
+
+  Future<Post> _fetchPostFromNetwork(String postId) async {
     final body = await _postJson(
       _endpoint,
       operationName: 'PostsPageWrapper',
@@ -209,11 +249,13 @@ query multiCommentDefaultQuery($input: MultiCommentInput) {
       ],
     );
 
-    return _parse(body, (envelope) {
+    final post = _parse(body, (envelope) {
       final storeDelta = _storeDelta(envelope);
       final post = _data(envelope)['post'] as Map<String, dynamic>;
       return Post.fromJson(_record(post['result'], storeDelta));
     });
+    _cachePost(post);
+    return post;
   }
 
   /// Fetches one page of comments for [postId], highest scoring first.
@@ -257,8 +299,26 @@ query multiCommentDefaultQuery($input: MultiCommentInput) {
     });
   }
 
-  /// Releases the underlying HTTP connection pool.
-  void close() => _client.close();
+  /// Releases the underlying HTTP connection pool and cached post bodies.
+  void close() {
+    _postCache.clear();
+    _pendingPostRequests.clear();
+    _client.close();
+  }
+
+  void _cachePost(Post post) {
+    _postCache.remove(post.id);
+    _postCache[post.id] = post;
+    while (_postCache.length > _postCacheCapacity) {
+      _postCache.remove(_postCache.keys.first);
+    }
+  }
+
+  void _removePendingRequest(String postId, Future<Post> request) {
+    _pendingPostRequests.removeWhere(
+      (id, pending) => id == postId && identical(pending, request),
+    );
+  }
 
   // ------------------------------------------------------------- transport
 

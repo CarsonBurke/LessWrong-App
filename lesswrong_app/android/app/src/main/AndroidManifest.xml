@@ -1,4 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The app reads every post and comment from lesswrong.com, so it is
+         unusable without network access. The Flutter tool only adds this to
+         the debug and profile manifests, which would leave release builds
+         failing every request. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="${appName}"
         android:name="${applicationName}"

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lesswrong_app/l10n/l10n.dart';
 import 'package:lesswrong_app/post/models/models.dart';
+import 'package:lesswrong_app/post/repository/post_repository_exception.dart';
 import 'package:lesswrong_app/post/widgets/comment_tile.dart';
 import 'package:lesswrong_app/theme/theme.dart';
 import 'package:lesswrong_app/widgets/widgets.dart';
@@ -16,7 +17,9 @@ class CommentsSliver extends StatefulWidget {
     required this.isLoading,
     required this.isLoadingMore,
     required this.hasMore,
+    required this.error,
     required this.onLoadMore,
+    required this.onRetry,
     super.key,
   });
 
@@ -25,7 +28,9 @@ class CommentsSliver extends StatefulWidget {
   final bool isLoading;
   final bool isLoadingMore;
   final bool hasMore;
+  final PostRepositoryException? error;
   final VoidCallback onLoadMore;
+  final VoidCallback onRetry;
 
   @override
   State<CommentsSliver> createState() => _CommentsSliverState();
@@ -93,6 +98,18 @@ class _CommentsSliverState extends State<CommentsSliver> {
         ),
         if (widget.isLoading && threads.isEmpty)
           const SliverToBoxAdapter(child: LoadingFooter())
+        else if (widget.error != null && threads.isEmpty)
+          SliverToBoxAdapter(
+            child: ReadableWidth(
+              child: SizedBox(
+                height: 260,
+                child: AppErrorView(
+                  error: widget.error!,
+                  onRetry: widget.onRetry,
+                ),
+              ),
+            ),
+          )
         else if (threads.isEmpty)
           SliverToBoxAdapter(
             child: ReadableWidth(
@@ -107,21 +124,20 @@ class _CommentsSliverState extends State<CommentsSliver> {
           )
         else
           SliverList.builder(
+            addAutomaticKeepAlives: false,
             itemCount: threads.length,
             itemBuilder: (context, index) {
               final thread = threads[index];
-              return RepaintBoundary(
-                child: ReadableWidth(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.lg,
-                    ),
-                    child: CommentTile(
-                      key: ValueKey(thread.comment.id),
-                      thread: thread,
-                      isCollapsed: _collapsed.contains(thread.comment.id),
-                      onToggleCollapse: () => _toggle(thread.comment.id),
-                    ),
+              return ReadableWidth(
+                key: ValueKey(thread.comment.id),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.lg,
+                  ),
+                  child: CommentTile(
+                    thread: thread,
+                    isCollapsed: _collapsed.contains(thread.comment.id),
+                    onToggleCollapse: () => _toggle(thread.comment.id),
                   ),
                 ),
               );

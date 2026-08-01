@@ -28,6 +28,13 @@ void main() {
       );
     });
 
+    test('starts with cached content when an initial post is supplied', () {
+      expect(
+        PostCubit(repository: repository, initialPost: post).state,
+        PostState(status: PostStatus.success, post: post),
+      );
+    });
+
     blocTest<PostCubit, PostState>(
       'emits loading then success',
       setUp: () {

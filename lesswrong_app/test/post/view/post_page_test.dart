@@ -33,6 +33,7 @@ void main() {
       commentsCubit = MockCommentsCubit();
       when(() => commentsCubit.state).thenReturn(const CommentsState());
       when(() => postCubit.fetchPost(any())).thenAnswer((_) async {});
+      when(() => commentsCubit.fetchComments()).thenAnswer((_) async {});
       when(() => commentsCubit.fetchMore()).thenAnswer((_) async {});
     });
 
@@ -48,12 +49,15 @@ void main() {
       );
     }
 
-    testWidgets('shows a spinner while the post loads', (tester) async {
+    testWidgets('shows the branded compass while the post loads', (
+      tester,
+    ) async {
       when(() => postCubit.state).thenReturn(const PostState());
 
       await pumpView(tester);
 
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byType(BrandedProgressIndicator), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
     });
 
     testWidgets('shows the post header and body once loaded', (tester) async {
@@ -130,6 +134,33 @@ void main() {
 
       await tester.scrollUntilVisible(find.byType(CommentTile), 200);
       expect(find.text('Commenter'), findsOneWidget);
+    });
+
+    testWidgets('offers a retry when comments fail to load', (tester) async {
+      when(() => postCubit.state).thenReturn(
+        PostState(status: PostStatus.success, post: buildPost()),
+      );
+      when(() => commentsCubit.state).thenReturn(
+        CommentsState(
+          status: CommentsStatus.failure,
+          error: NetworkException('offline', StackTrace.current),
+        ),
+      );
+
+      await pumpView(tester);
+      await tester.pump();
+      final retryButton = find
+          .widgetWithText(OutlinedButton, 'Try again')
+          .first;
+      await tester.drag(
+        find.byType(CustomScrollView),
+        const Offset(0, -500),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('No comments yet.'), findsNothing);
+      await tester.tap(retryButton);
+      verify(() => commentsCubit.fetchComments()).called(1);
     });
   });
 

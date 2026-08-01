@@ -1,3 +1,5 @@
+import 'dart:async';
+
 // Tests state the values they assert on, even when those match a
 // fixture or API default, and verify() needs the exact argument list.
 // ignore_for_file: avoid_redundant_argument_values
@@ -363,6 +365,43 @@ void main() {
         act: (cubit) => cubit.setView(PostsView.enriched),
         expect: () => <PostsListState>[],
       );
+
+      test('drops a response from the previously selected feed', () async {
+        final enriched = Completer<PostsPage>();
+        final curated = Completer<PostsPage>();
+        final enrichedPage = PostsPage(
+          items: [buildPost(id: 'enriched')],
+          totalCount: 1,
+        );
+        final curatedPage = PostsPage(
+          items: [buildPost(id: 'curated')],
+          totalCount: 1,
+        );
+
+        when(
+          () => repository.fetchPosts(limit: 2, offset: 0, view: null),
+        ).thenAnswer((_) => enriched.future);
+        when(
+          () => repository.fetchPosts(
+            limit: 2,
+            offset: 0,
+            view: 'curated',
+          ),
+        ).thenAnswer((_) => curated.future);
+
+        final cubit = buildCubit();
+        final firstRequest = cubit.fetchPosts();
+        final secondRequest = cubit.setView(PostsView.curated);
+
+        curated.complete(curatedPage);
+        await secondRequest;
+        enriched.complete(enrichedPage);
+        await firstRequest;
+
+        expect(cubit.state.activeView, PostsView.curated);
+        expect(cubit.state.posts.map((post) => post.id), ['curated']);
+        await cubit.close();
+      });
     });
 
     group('setMinComments', () {

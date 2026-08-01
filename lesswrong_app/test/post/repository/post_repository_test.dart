@@ -115,6 +115,26 @@ void main() {
     });
 
     group('fetchPost', () {
+      String singlePostEnvelope(String id) => jsonEncode([
+        {
+          'result': {
+            'data': {
+              'post': {
+                'result': {r'$ref': 'Post:$id'},
+              },
+            },
+          },
+          'storeDelta': {
+            'Post:$id': {
+              '_id': id,
+              'title': 'Post $id',
+              'contents': {r'$ref': 'Contents:$id'},
+            },
+            'Contents:$id': {'html': '<p>Body $id</p>', 'wordCount': 100},
+          },
+        },
+      ]);
+
       test(r'resolves the single post behind its $ref', () async {
         final body = jsonEncode([
           {
@@ -141,6 +161,46 @@ void main() {
         expect(post.title, 'The post');
         expect(post.htmlContent, '<p>Body</p>');
         expect(post.wordCount, 100);
+      });
+
+      test('reuses a cached full post without another request', () async {
+        var requestCount = 0;
+        final repository = PostRepository(
+          client: MockClient((_) async {
+            requestCount++;
+            return http.Response(singlePostEnvelope('1'), 200);
+          }),
+        );
+
+        final first = await repository.fetchPost('1');
+        final second = await repository.fetchPost('1');
+
+        expect(second, same(first));
+        expect(repository.cachedPost('1'), same(first));
+        expect(requestCount, 1);
+      });
+
+      test('evicts the least recently used full post', () async {
+        var requestCount = 0;
+        final repository = PostRepository(
+          postCacheCapacity: 1,
+          client: MockClient((request) async {
+            requestCount++;
+            final body = jsonDecode(request.body) as List<dynamic>;
+            final variables =
+                (body.first as Map<String, dynamic>)['variables']
+                    as Map<String, dynamic>;
+            final id = variables['documentId'] as String;
+            return http.Response(singlePostEnvelope(id), 200);
+          }),
+        );
+
+        await repository.fetchPost('1');
+        await repository.fetchPost('2');
+        await repository.fetchPost('1');
+
+        expect(requestCount, 3);
+        expect(repository.cachedPost('2'), isNull);
       });
     });
 

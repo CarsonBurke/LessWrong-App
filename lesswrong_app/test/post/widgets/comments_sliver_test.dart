@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lesswrong_app/post/models/models.dart';
+import 'package:lesswrong_app/post/repository/post_repository_exception.dart';
 import 'package:lesswrong_app/post/widgets/comment_tile.dart';
 import 'package:lesswrong_app/post/widgets/comments_sliver.dart';
 
@@ -23,8 +24,10 @@ void main() {
       bool isLoading = false,
       bool isLoadingMore = false,
       bool hasMore = false,
+      PostRepositoryException? error,
       int totalCount = 3,
       VoidCallback? onLoadMore,
+      VoidCallback? onRetry,
     }) {
       return CommentsSliver(
         threads: items ?? threads,
@@ -32,7 +35,9 @@ void main() {
         isLoading: isLoading,
         isLoadingMore: isLoadingMore,
         hasMore: hasMore,
+        error: error,
         onLoadMore: onLoadMore ?? () {},
+        onRetry: onRetry ?? () {},
       );
     }
 
@@ -96,6 +101,28 @@ void main() {
 
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
       expect(find.text('No comments yet.'), findsNothing);
+    });
+
+    testWidgets('shows an initial failure and retries it', (tester) async {
+      var retryCalls = 0;
+      await tester.pumpAppSliver(
+        subject(
+          items: const [],
+          error: NetworkException('offline', StackTrace.current),
+          onRetry: () => retryCalls++,
+        ),
+      );
+
+      expect(find.text('No comments yet.'), findsNothing);
+      expect(
+        find.text(
+          'Could not reach LessWrong. Check your connection and try again.',
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text('Try again'));
+      expect(retryCalls, 1);
     });
 
     testWidgets('offers a load-more button with progress counts', (

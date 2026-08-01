@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -52,8 +54,41 @@ void main() {
     testWidgets('shows a spinner while the first page loads', (tester) async {
       await pumpView(tester, const PostsListState());
 
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byType(BrandedProgressIndicator), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
       expect(find.byType(PostListTile), findsNothing);
+    });
+
+    testWidgets('uses the branded compass while pull-to-refresh runs', (
+      tester,
+    ) async {
+      final refresh = Completer<void>();
+      when(() => postsListCubit.refresh()).thenAnswer((_) => refresh.future);
+      await pumpView(
+        tester,
+        PostsListState(
+          status: PostsListStatus.success,
+          posts: [buildPost()],
+          totalCount: 1,
+        ),
+      );
+
+      final refreshState = tester.state<RefreshIndicatorState>(
+        find.byType(RefreshIndicator),
+      );
+      final refreshFuture = refreshState.show();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(find.byType(BrandedProgressIndicator), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      verify(() => postsListCubit.refresh()).called(1);
+
+      refresh.complete();
+      await tester.pump(const Duration(seconds: 1));
+      await refreshFuture;
+      await tester.pumpAndSettle();
+      expect(find.byType(BrandedProgressIndicator), findsNothing);
     });
 
     testWidgets('lists posts once loaded', (tester) async {

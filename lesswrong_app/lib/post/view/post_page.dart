@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lesswrong_app/injection.dart';
 import 'package:lesswrong_app/l10n/l10n.dart';
@@ -14,6 +15,10 @@ import 'package:lesswrong_app/post/widgets/widgets.dart';
 import 'package:lesswrong_app/theme/theme.dart';
 import 'package:lesswrong_app/widgets/widgets.dart';
 import 'package:url_launcher/url_launcher.dart';
+
+/// Builds enough content ahead of the viewport that HTML parsing and layout
+/// do not land on the frame in which a reader reaches a new section.
+const _contentCacheExtent = 1200.0;
 
 /// A single post with its comment thread.
 class PostPage extends StatelessWidget {
@@ -37,8 +42,12 @@ class PostPage extends StatelessWidget {
       providers: [
         BlocProvider(
           create: (_) {
-            final cubit = PostCubit(repository: repository);
-            unawaited(cubit.fetchPost(postId));
+            final cachedPost = repository.cachedPost(postId);
+            final cubit = PostCubit(
+              repository: repository,
+              initialPost: cachedPost,
+            );
+            if (cachedPost == null) unawaited(cubit.fetchPost(postId));
             return cubit;
           },
         ),
@@ -71,7 +80,7 @@ class PostView extends StatelessWidget {
       body: BlocBuilder<PostCubit, PostState>(
         builder: (context, state) => switch (state.status) {
           PostStatus.initial || PostStatus.loading => const Center(
-            child: CircularProgressIndicator(),
+            child: BrandedProgressIndicator(),
           ),
           PostStatus.failure => AppErrorView(
             error: state.error!,
@@ -96,6 +105,7 @@ class _PostContent extends StatelessWidget {
     final l10n = context.l10n;
 
     return CustomScrollView(
+      scrollCacheExtent: const ScrollCacheExtent.pixels(_contentCacheExtent),
       slivers: [
         SliverToBoxAdapter(
           child: ReadableWidth(
@@ -137,8 +147,11 @@ class _PostContent extends StatelessWidget {
             isLoading: state.isInitialLoading,
             isLoadingMore: state.isLoadingMore,
             hasMore: state.hasMore,
+            error: state.error,
             onLoadMore: () =>
                 unawaited(context.read<CommentsCubit>().fetchMore()),
+            onRetry: () =>
+                unawaited(context.read<CommentsCubit>().fetchComments()),
           ),
         ),
         const SliverPadding(
