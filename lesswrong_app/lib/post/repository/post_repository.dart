@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
 import 'dart:io' show HttpDate;
-import 'dart:math';
 
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html_parser;
@@ -23,12 +22,9 @@ class PostRepository {
   PostRepository({
     http.Client? client,
     int postCacheCapacity = 12,
-    Duration retryBackoff = const Duration(milliseconds: 500),
   }) : assert(postCacheCapacity > 0, 'postCacheCapacity must be positive'),
-       assert(!retryBackoff.isNegative, 'retryBackoff must not be negative'),
        _client = client ?? http.Client(),
-       _postCacheCapacity = postCacheCapacity,
-       _retryBackoff = retryBackoff;
+       _postCacheCapacity = postCacheCapacity;
 
   static final Uri _endpoint = Uri.https(
     'www.lesswrong.com',
@@ -149,16 +145,10 @@ query multiCommentDefaultQuery($input: MultiCommentInput) {
     'sec-fetch-dest': 'empty',
   };
 
-  static const _maxAttempts = 3;
-  static const _maxBackoff = Duration(seconds: 10);
-  static const _retryableStatuses = {403, 408, 429, 500, 502, 503, 504};
-
   final http.Client _client;
   final int _postCacheCapacity;
-  final Duration _retryBackoff;
   final LinkedHashMap<String, Post> _postCache = LinkedHashMap();
   final Map<String, Future<Post>> _pendingPostRequests = {};
-  final Random _random = Random();
 
   /// Fetches one page of posts for the given feed [view].
   ///
@@ -392,7 +382,7 @@ query multiCommentDefaultQuery($input: MultiCommentInput) {
     }
 
     final link = text('link');
-    final match = RegExp(r'/posts/([^/?#]+)').firstMatch(link);
+    final match = RegExp('/posts/([^/?#]+)').firstMatch(link);
     if (match == null) return null;
     return Post(
       id: match.group(1)!,
