@@ -61,6 +61,7 @@ extension PostRepositoryExceptionX on PostRepositoryException {
   String localizedMessage(AppLocalizations l10n) => switch (this) {
     NetworkException() => l10n.errorNetwork,
     ServerException() => l10n.errorServer,
+    BlockedException() => l10n.errorServer,
     MalformedResponseException() => l10n.errorUnknown,
   };
 }

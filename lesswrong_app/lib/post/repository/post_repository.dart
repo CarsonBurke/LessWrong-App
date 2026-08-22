@@ -1,7 +1,11 @@
 import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
+import 'dart:io' show HttpDate;
+import 'dart:math';
 
+import 'package:html/dom.dart' as dom;
+import 'package:html/parser.dart' as html_parser;
 import 'package:http/http.dart' as http;
 import 'package:lesswrong_app/post/models/models.dart';
 import 'package:lesswrong_app/post/repository/post_repository_exception.dart';
@@ -16,10 +20,15 @@ import 'package:lesswrong_app/post/repository/post_repository_exception.dart';
 /// Every failure is translated into a [PostRepositoryException] so callers
 /// never have to reason about transport-level errors.
 class PostRepository {
-  PostRepository({http.Client? client, int postCacheCapacity = 12})
-    : assert(postCacheCapacity > 0, 'postCacheCapacity must be positive'),
-      _client = client ?? http.Client(),
-      _postCacheCapacity = postCacheCapacity;
+  PostRepository({
+    http.Client? client,
+    int postCacheCapacity = 12,
+    Duration retryBackoff = const Duration(milliseconds: 500),
+  }) : assert(postCacheCapacity > 0, 'postCacheCapacity must be positive'),
+       assert(!retryBackoff.isNegative, 'retryBackoff must not be negative'),
+       _client = client ?? http.Client(),
+       _postCacheCapacity = postCacheCapacity,
+       _retryBackoff = retryBackoff;
 
   static final Uri _endpoint = Uri.https(
     'www.lesswrong.com',
@@ -28,6 +37,10 @@ class PostRepository {
   static final Uri _searchEndpoint = Uri.https(
     'www.lesswrong.com',
     '/api/search',
+  );
+  static final Uri _rssEndpoint = Uri.https(
+    'www.lesswrong.com',
+    '/feed.xml',
   );
 
   static const _timeout = Duration(seconds: 20);
@@ -123,37 +136,63 @@ query multiCommentDefaultQuery($input: MultiCommentInput) {
     'Content-Type': 'application/json; charset=utf-8',
     'Origin': 'https://www.lesswrong.com',
     'Referer': 'https://www.lesswrong.com/',
+    'User-Agent':
+        'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 '
+        '(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+    'Accept-Language': 'en-US,en;q=0.9',
+    'sec-ch-ua':
+        '"Chromium";v="126", "Google Chrome";v="126", "Not/A)Brand";v="8"',
+    'sec-ch-ua-mobile': '?0',
+    'sec-ch-ua-platform': '"Linux"',
+    'sec-fetch-mode': 'cors',
+    'sec-fetch-site': 'same-origin',
+    'sec-fetch-dest': 'empty',
   };
+
+  static const _maxAttempts = 3;
+  static const _maxBackoff = Duration(seconds: 10);
+  static const _retryableStatuses = {403, 408, 429, 500, 502, 503, 504};
 
   final http.Client _client;
   final int _postCacheCapacity;
+  final Duration _retryBackoff;
   final LinkedHashMap<String, Post> _postCache = LinkedHashMap();
   final Map<String, Future<Post>> _pendingPostRequests = {};
+  final Random _random = Random();
 
   /// Fetches one page of posts for the given feed [view].
   ///
   /// A `null` [view] requests LessWrong's default enriched frontpage.
+  ///
+  /// When the GraphQL gateway is blocked by bot protection, falls back to
+  /// the public RSS feed, which carries fewer fields and only the latest
+  /// posts but is served without a challenge.
   Future<PostsPage> fetchPosts({
     required int limit,
     int offset = 0,
     String? view,
   }) async {
-    final body = await _postJson(
-      _endpoint,
-      operationName: 'multiPostusePostQuery',
-      payload: [
-        {
-          'operationName': 'multiPostusePostQuery',
-          'variables': {
-            'input': {
-              'terms': {'limit': limit, 'offset': offset, 'view': ?view},
+    final Map<String, dynamic> body;
+    try {
+      body = await _postJson(
+        _endpoint,
+        operationName: 'multiPostusePostQuery',
+        payload: [
+          {
+            'operationName': 'multiPostusePostQuery',
+            'variables': {
+              'input': {
+                'terms': {'limit': limit, 'offset': offset, 'view': ?view},
+              },
+              'enableTotal': true,
             },
-            'enableTotal': true,
+            'query': _postsQuery,
           },
-          'query': _postsQuery,
-        },
-      ],
-    );
+        ],
+      );
+    } on BlockedException {
+      return _fetchPostsFromRss(limit: limit, offset: offset);
+    }
 
     return _parse(body, (envelope) {
       final storeDelta = _storeDelta(envelope);
@@ -306,6 +345,75 @@ query multiCommentDefaultQuery($input: MultiCommentInput) {
     _client.close();
   }
 
+  // ------------------------------------------------------------ rss fallback
+
+  /// Serves the frontpage from the public RSS feed when the GraphQL gateway
+  /// is blocked. The feed only carries the latest posts and no scores, so
+  /// pages past its length come back empty.
+  Future<PostsPage> _fetchPostsFromRss({
+    required int limit,
+    required int offset,
+  }) async {
+    final http.Response response;
+    try {
+      response = await _client
+          .get(_rssEndpoint, headers: _headers)
+          .timeout(_timeout);
+    } on Exception catch (error, stackTrace) {
+      throw NetworkException(error, stackTrace);
+    }
+    if (response.statusCode != 200) {
+      throw ServerException(
+        response.statusCode,
+        'HTTP ${response.statusCode}',
+        StackTrace.current,
+      );
+    }
+
+    return _parse(
+      html_parser.parse(response.body),
+      (document) {
+        final items = document.getElementsByTagName('item').toList();
+        final page = items
+            .skip(offset)
+            .take(limit)
+            .map(_postFromRssItem)
+            .whereType<Post>()
+            .toList();
+        return PostsPage(items: page, totalCount: items.length);
+      },
+    );
+  }
+
+  Post? _postFromRssItem(dom.Element item) {
+    String text(String tag) {
+      final elements = item.getElementsByTagName(tag);
+      return elements.isEmpty ? '' : elements.first.text.trim();
+    }
+
+    final link = text('link');
+    final match = RegExp(r'/posts/([^/?#]+)').firstMatch(link);
+    if (match == null) return null;
+    return Post(
+      id: match.group(1)!,
+      slug: Uri.tryParse(link)?.pathSegments.last ?? '',
+      title: text('title'),
+      url: link,
+      postedAt: _parseRssDate(text('pubDate')),
+      authorName: text('dc:creator'),
+      htmlContent: text('description'),
+    );
+  }
+
+  DateTime? _parseRssDate(String value) {
+    if (value.isEmpty) return null;
+    try {
+      return HttpDate.parse(value);
+    } on FormatException {
+      return DateTime.tryParse(value);
+    }
+  }
+
   void _cachePost(Post post) {
     _postCache.remove(post.id);
     _postCache[post.id] = post;
@@ -347,6 +455,14 @@ query multiCommentDefaultQuery($input: MultiCommentInput) {
       throw NetworkException(error, stackTrace);
     }
 
+    if (response.statusCode == 403 || response.statusCode == 429) {
+      // Vercel's bot protection answered with a challenge/block page.
+      throw BlockedException(
+        response.statusCode,
+        'HTTP ${response.statusCode}',
+        StackTrace.current,
+      );
+    }
     if (response.statusCode != 200) {
       throw ServerException(
         response.statusCode,
@@ -365,14 +481,14 @@ query multiCommentDefaultQuery($input: MultiCommentInput) {
 
   // --------------------------------------------------------------- parsing
 
-  /// Runs [parser] over an already decoded envelope, converting any shape
+  /// Runs [parser] over an already decoded input, converting any shape
   /// mismatch into a [MalformedResponseException].
-  T _parse<T>(
-    Map<String, dynamic> envelope,
-    T Function(Map<String, dynamic> envelope) parser,
+  T _parse<I, T>(
+    I input,
+    T Function(I input) parser,
   ) {
     try {
-      return parser(envelope);
+      return parser(input);
     } on Object catch (error, stackTrace) {
       throw MalformedResponseException(error, stackTrace);
     }

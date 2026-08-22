@@ -47,6 +47,23 @@ final class ServerException extends PostRepositoryException {
   String toString() => 'ServerException($statusCode)';
 }
 
+/// Vercel's bot protection intercepted the request and answered with a
+/// challenge/block page instead of GraphQL data. Callers should back off
+/// rather than hammering the endpoint.
+final class BlockedException extends PostRepositoryException {
+  const BlockedException(this.statusCode, Object error, StackTrace stackTrace)
+    : super('BlockedException', error, stackTrace);
+
+  /// The HTTP status code the bot protection answered with.
+  final int statusCode;
+
+  @override
+  List<Object?> get props => [...super.props, statusCode];
+
+  @override
+  String toString() => 'BlockedException($statusCode)';
+}
+
 /// The response arrived but did not match the shape we expect, which usually
 /// means the upstream GraphQL schema changed.
 final class MalformedResponseException extends PostRepositoryException {
