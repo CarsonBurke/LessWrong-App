@@ -275,10 +275,20 @@ class _Speeds extends StatelessWidget {
 String formatSpeed(double speed) =>
     '${speed == speed.roundToDouble() ? speed.round() : speed}×';
 
-class _VoiceTile extends StatelessWidget {
+class _VoiceTile extends StatefulWidget {
   const _VoiceTile(this.state);
 
   final ListeningState state;
+
+  @override
+  State<_VoiceTile> createState() => _VoiceTileState();
+}
+
+class _VoiceTileState extends State<_VoiceTile> {
+  /// Finding out what there is to choose from.
+  bool _isLoading = false;
+
+  ListeningState get state => widget.state;
 
   /// What is reading, which need not be what was asked for.
   String _current(AppLocalizations l10n) => switch (state.source) {
@@ -301,17 +311,31 @@ class _VoiceTile extends StatelessWidget {
       contentPadding: EdgeInsets.zero,
       leading: const Icon(Icons.record_voice_over_outlined),
       title: Text(l10n.voice),
-      subtitle: state.isFallback ? Text(l10n.voiceFallback) : null,
-      trailing: Text(_current(l10n)),
-      onTap: () => unawaited(_choose(context)),
+      subtitle: Text(
+        [
+          _current(l10n),
+          if (state.isFallback) l10n.voiceFallback,
+        ].join('\n'),
+      ),
+      trailing: _isLoading
+          ? const SizedBox.square(
+              dimension: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : const Icon(Icons.chevron_right_rounded),
+      onTap: _isLoading ? null : () => unawaited(_choose(context)),
     );
   }
 
   Future<void> _choose(BuildContext context) async {
     final listening = context.read<ListeningCubit>();
     // Usually known by now, unless the device has done all the reading.
-    if (state.voices.isEmpty) await listening.refreshVoices();
-    if (!context.mounted) return;
+    if (state.voices.isEmpty) {
+      setState(() => _isLoading = true);
+      await listening.refreshVoices();
+      if (!context.mounted) return;
+      setState(() => _isLoading = false);
+    }
     final l10n = context.l10n;
     final now = listening.state;
     SheetAction option(

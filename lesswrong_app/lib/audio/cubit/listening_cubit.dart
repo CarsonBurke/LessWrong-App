@@ -193,8 +193,9 @@ class ListeningCubit extends Cubit<ListeningState> implements MediaControls {
   StreamSubscription<VoiceState>? _subscription;
   Timer? _sleep;
 
-  /// When to see whether the site can take over from the device again.
+  /// When to see whether what the device stepped in for can go on again.
   Timer? _return;
+  VoiceSource _returnTo = VoiceSource.narration;
   final Duration _firstReturn;
   late Duration _returnDelay = _firstReturn;
 
@@ -245,11 +246,22 @@ class ListeningCubit extends Cubit<ListeningState> implements MediaControls {
       _preferredSource(detail, isAnywhere: from == null),
       (
         place: from,
-        position: (_) => reading?.listenedTo ?? Duration.zero,
+        position: (duration) {
+          final listenedTo = reading?.listenedTo ?? Duration.zero;
+          // Another voice may have taken longer to get there than this one
+          // takes for all of it.
+          final latest = duration - _ending;
+          return listenedTo < duration || latest <= Duration.zero
+              ? listenedTo
+              : latest;
+        },
       ),
       request,
     );
   }
+
+  /// What is worth hearing again rather than skipping it.
+  static const _ending = Duration(seconds: 30);
 
   VoiceSource _preferredSource(PostDetail detail, {required bool isAnywhere}) =>
       isAnywhere && detail.post.narration != null
@@ -290,7 +302,7 @@ class ListeningCubit extends Cubit<ListeningState> implements MediaControls {
             request,
             isFallback: true,
           );
-          if (error.isRetryable) _returnLater();
+          if (error.isRetryable) _returnLater(source);
           return;
         }
         if (request != _request) return;
@@ -540,9 +552,10 @@ class ListeningCubit extends Cubit<ListeningState> implements MediaControls {
 
   Future<void> _onFailure() async {
     // Without a connection there is still the device's own voice.
-    if (state.source != VoiceSource.device) {
+    final source = state.source;
+    if (source != VoiceSource.device) {
       await _switchTo(VoiceSource.device, isFallback: true);
-      _returnLater();
+      _returnLater(source);
       return;
     }
     emit(
@@ -554,9 +567,10 @@ class ListeningCubit extends Cubit<ListeningState> implements MediaControls {
     _show();
   }
 
-  /// Hands back to the site once it can be reached, trying less and less often
-  /// in case that is not what the trouble was.
-  void _returnLater() {
+  /// Hands back to [source] once the site can be reached, trying less and less
+  /// often in case that is not what the trouble was.
+  void _returnLater(VoiceSource source) {
+    _returnTo = source;
     _return?.cancel();
     _return = Timer(_returnDelay, () => unawaited(_tryReturn()));
   }
@@ -566,14 +580,20 @@ class ListeningCubit extends Cubit<ListeningState> implements MediaControls {
     final request = _request;
     if (post == null || !state.isFallback || !state.voice.isPlaying) return;
     _returnDelay *= 2;
+    final source = _returnTo;
     try {
-      await _narrations.prepare(post.id);
+      if (source == VoiceSource.recording) {
+        // It only has to be reached.
+        await _posts.watchPost(post.id).last;
+      } else {
+        await _narrations.prepare(post.id);
+      }
     } on ApiException catch (error) {
-      if (request == _request && error.isRetryable) _returnLater();
+      if (request == _request && error.isRetryable) _returnLater(source);
       return;
     }
-    if (request == _request && state.voice.isPlaying) {
-      await _switchTo(VoiceSource.narration);
+    if (request == _request && state.isFallback && state.voice.isPlaying) {
+      await _switchTo(source);
     }
   }
 
@@ -592,21 +612,31 @@ class ListeningCubit extends Cubit<ListeningState> implements MediaControls {
     final isSame =
         source == state.source &&
         (source != VoiceSource.narration || voiceId == state.voiceId);
-    if (state.detail != null && !isSame) await _switchTo(source);
+    if (state.detail == null) return;
+    if (!isSame) return _switchTo(source, voiceId: voiceId);
+    // Now it is reading by choice.
+    _return?.cancel();
+    if (state.isFallback) emit(state.copyWith(isFallback: false));
   }
 
   /// Goes on in another voice at the same place, or about the same if only
   /// the time is known.
   Future<void> _switchTo(
     VoiceSource source, {
+    String? voiceId,
     bool isFallback = false,
   }) async {
     final request = ++_request;
+    _return?.cancel();
     final fraction = _fraction;
     final place = state.voice.sentence?.place;
     _isWanted = state.voice.isPlaying;
+    // Said right away, so that choosing again is measured against this.
     emit(
       state.copyWith(
+        source: source,
+        voiceId: voiceId,
+        isFallback: isFallback,
         voice: state.voice.copyWith(isLoading: _isWanted),
       ),
     );
@@ -639,7 +669,7 @@ class ListeningCubit extends Cubit<ListeningState> implements MediaControls {
       return;
     }
     if (state.voice.isFinished) await voice.seek(Duration.zero);
-    if (state.isFallback) _returnLater();
+    if (state.isFallback) _returnLater(_returnTo);
     await _play(voice, _request);
   }
 

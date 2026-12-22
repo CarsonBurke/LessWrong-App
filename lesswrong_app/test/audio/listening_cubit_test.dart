@@ -316,6 +316,64 @@ void main() {
     expect(cubit.state.voice.isPlaying, isTrue);
   });
 
+  test('the device keeps reading if it is chosen while it steps in', () async {
+    var isOnline = false;
+    when(() => narrations.prepare(any())).thenAnswer((_) async {
+      if (!isOnline) throw const NetworkException('offline');
+      return const NarrationScript(id: 's', blocks: [], parts: []);
+    });
+    await cubit.start(silent);
+    expect(cubit.state.isFallback, isTrue);
+    await cubit.chooseVoice(VoiceSource.device);
+    expect(cubit.state.isFallback, isFalse);
+    isOnline = true;
+    await Future<void>.delayed(firstReturn * 1.5);
+    expect(cubit.state.source, VoiceSource.device);
+    expect(voices, hasLength(1));
+  });
+
+  test('gives back to the recording it stepped in for', () async {
+    when(
+      () => posts.watchPost('narrated'),
+    ).thenAnswer((_) => Stream.value(const Snapshot(narrated)));
+    await cubit.chooseVoice(VoiceSource.device);
+    await cubit.start(narrated);
+    expect(cubit.state.source, VoiceSource.recording);
+    voices.single.fail('offline');
+    await pumpEventQueue();
+    expect(cubit.state.source, VoiceSource.device);
+    expect(cubit.state.isFallback, isTrue);
+    await Future<void>.delayed(firstReturn * 1.5);
+    expect(cubit.state.source, VoiceSource.recording);
+    expect(cubit.state.isFallback, isFalse);
+  });
+
+  test('ends up in the voice that was chosen last', () async {
+    await cubit.start(silent);
+    await Future.wait([
+      cubit.chooseVoice(VoiceSource.narration, voiceId: 'maisie'),
+      cubit.chooseVoice(VoiceSource.narration, voiceId: 'finley'),
+    ]);
+    expect(cubit.state.voiceId, 'finley');
+    expect(cubit.state.preferredVoice, 'finley');
+    expect(voices.last.narrated!.voiceId, 'finley');
+    expect(voices.last.state.isPlaying, isTrue);
+  });
+
+  test('a place from a slower voice is not past the end', () async {
+    when(() => readings.read('silent')).thenAnswer(
+      (_) async => Reading(
+        post: silent.post,
+        position: const ReadingPosition(),
+        openedAt: DateTime(2026),
+        listenedTo: const Duration(minutes: 3),
+      ),
+    );
+    await cubit.start(silent);
+    // The site takes 68 seconds.
+    expect(cubit.state.voice.position, const Duration(seconds: 38));
+  });
+
   test('can be paused and resumed while the site prepares', () async {
     final script = Completer<NarrationScript>();
     when(() => narrations.prepare(any())).thenAnswer((_) => script.future);
