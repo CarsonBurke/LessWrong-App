@@ -40,9 +40,9 @@ comment, write and keep up with your inbox, with or without a connection.
   links to other posts open over the text instead of taking you away from it.
   There are four themes, several typefaces, a table of contents and search
   within a post.
-- **Listening.** Any post can be read aloud, by its narrator where there is one
-  and by your phone's voice where there is not. The text follows along, and it
-  carries on with the screen off.
+- **Listening.** Any post can be read aloud: by its narrator where there is one,
+  and otherwise in one of LessWrong's own voices, or your phone's. The text
+  follows along, and it carries on with the screen off.
 - **Long threads.** Jump from one conversation to the next, or only to what is
   new since your last visit. Fold a thread from anywhere inside it.
 - **Offline.** Save posts and whole sequences. What you have already opened
