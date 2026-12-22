@@ -21,7 +21,9 @@ class _SidewaysScrollState extends State<SidewaysScroll> {
   /// How much is hidden on each side.
   ({double before, double after}) _hidden = (before: 0, after: 0);
 
-  bool _onMetrics(ScrollMetrics metrics) {
+  bool _onMetrics(ScrollMetrics metrics, int depth) {
+    // Something within that scrolls by itself.
+    if (depth != 0) return false;
     final hidden = (
       before: metrics.extentBefore.clamp(0.0, _fade),
       after: metrics.extentAfter.clamp(0.0, _fade),
@@ -42,9 +44,11 @@ class _SidewaysScrollState extends State<SidewaysScroll> {
     const opaque = Color(0xFF000000);
     const clear = Color(0x00000000);
     return NotificationListener<ScrollMetricsNotification>(
-      onNotification: (notification) => _onMetrics(notification.metrics),
+      onNotification: (notification) =>
+          _onMetrics(notification.metrics, notification.depth),
       child: NotificationListener<ScrollUpdateNotification>(
-        onNotification: (notification) => _onMetrics(notification.metrics),
+        onNotification: (notification) =>
+            _onMetrics(notification.metrics, notification.depth),
         child: before + after == 0
             ? content
             : ShaderMask(
