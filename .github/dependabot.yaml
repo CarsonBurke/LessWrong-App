@@ -1,0 +1,24 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+  - package-ecosystem: pub
+    directory: /lesswrong_app
+    schedule:
+      interval: weekly
+    groups:
+      packages:
+        patterns: ["*"]
+        update-types: [minor, patch]
+  - package-ecosystem: gradle
+    directory: /lesswrong_app/android
+    schedule:
+      interval: weekly
+    groups:
+      gradle:
+        patterns: ["*"]
