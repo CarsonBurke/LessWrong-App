@@ -1,0 +1,84 @@
+import 'dart:async';
+
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:lesswrong_app/api/api.dart';
+import 'package:lesswrong_app/auth/cubit/auth_cubit.dart';
+import 'package:lesswrong_app/auth/web_session.dart';
+import 'package:lesswrong_app/injection.dart';
+import 'package:lesswrong_app/l10n/l10n.dart';
+import 'package:lesswrong_app/widgets/widgets.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:webview_flutter/webview_flutter.dart';
+
+/// The site's own sign-in page, for signing in with GitHub or creating an
+/// account. Pops `true` once there is a session.
+class WebSignInPage extends StatefulWidget {
+  const WebSignInPage({super.key});
+
+  @override
+  State<WebSignInPage> createState() => _WebSignInPageState();
+}
+
+class _WebSignInPageState extends State<WebSignInPage> {
+  final WebSession _session = getIt<WebSession>();
+  late final WebViewController _controller = WebViewController();
+  int _progress = 0;
+  bool _isAdopting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_start());
+  }
+
+  Future<void> _start() async {
+    // A session left over from before would be mistaken for a new one.
+    await _session.clear();
+    await _controller.setJavaScriptMode(JavaScriptMode.unrestricted);
+    await _controller.setNavigationDelegate(
+      NavigationDelegate(
+        onProgress: (progress) {
+          if (mounted) setState(() => _progress = progress);
+        },
+        onPageFinished: (_) => _checkSession(),
+        // The site signs in with a password without loading another page.
+        onUrlChange: (_) => _checkSession(),
+      ),
+    );
+    await _controller.loadRequest(ApiConfig.baseUri.resolve('/login'));
+  }
+
+  Future<void> _checkSession() async {
+    if (_isAdopting) return;
+    final token = await _session.readToken();
+    if (token == null || !mounted || _isAdopting) return;
+    setState(() => _isAdopting = true);
+    try {
+      await context.read<AuthCubit>().signInWithToken(token);
+      if (mounted) Navigator.pop(context, true);
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      setState(() => _isAdopting = false);
+      context.showFailure(error);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: Text(context.l10n.signIn),
+      bottom: _progress < 100
+          ? PreferredSize(
+              preferredSize: const Size.fromHeight(2),
+              child: LinearProgressIndicator(
+                value: _progress / 100,
+                minHeight: 2,
+              ),
+            )
+          : null,
+    ),
+    body: _isAdopting
+        ? const Center(child: BrandedProgressIndicator())
+        : SafeArea(child: WebViewWidget(controller: _controller)),
+  );
+}

@@ -1,0 +1,206 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:lesswrong_app/api/api.dart';
+import 'package:lesswrong_app/auth/cubit/auth_cubit.dart';
+import 'package:lesswrong_app/auth/web_session.dart';
+import 'package:lesswrong_app/repositories/repositories.dart';
+import 'package:lesswrong_app/storage/storage.dart';
+import 'package:mocktail/mocktail.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../support/test_database.dart';
+
+class _MockWebSession extends Mock implements WebSession {}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  late SharedPreferences preferences;
+  late DocumentCache cache;
+  late LessWrongApi api;
+  late AuthRepository auth;
+  late AuthCubit cubit;
+
+  /// What the server knows. `null` for a session that has ended.
+  Json? account;
+  late bool isOnline;
+  late List<String?> tokens;
+  late List<String?> cookies;
+
+  /// Holds back answers about the account until completed.
+  Completer<void>? hold;
+  late bool isAccepting;
+  late bool isFailing;
+
+  setUp(() async {
+    account = {'_id': 'me', 'displayName': 'Me', 'slug': 'me'};
+    isOnline = true;
+    tokens = [];
+    cookies = [];
+    hold = null;
+    isAccepting = false;
+    isFailing = false;
+    FlutterSecureStorage.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({});
+    preferences = await SharedPreferences.getInstance();
+    cache = DocumentCache(await openTestDatabase());
+    api = LessWrongApi(
+      client: MockClient((request) async {
+        if (!isOnline) throw http.ClientException('offline');
+        final query = (jsonDecode(request.body) as Map)['query'] as String;
+        tokens.add(request.headers['loginToken']);
+        final Map<String, Object?> answer;
+        if (query.contains('mutation SignIn')) {
+          answer = {
+            'data': {
+              'login': {'token': 'secret'},
+            },
+          };
+        } else if (query.contains('mutation SignOut')) {
+          cookies.add(request.headers['Cookie']);
+          answer = {
+            'data': {
+              'logout': {'token': null},
+            },
+          };
+        } else if (query.contains('mutation') && isAccepting) {
+          answer = {
+            'data': {
+              'updateUser': {
+                'data': {'_id': 'me'},
+              },
+            },
+          };
+        } else if (query.contains('mutation')) {
+          answer = {
+            'errors': [
+              {'message': 'No'},
+            ],
+          };
+        } else {
+          answer = {
+            'data': {
+              '__typename': 'Query',
+              'currentUser': isFailing ? null : account,
+            },
+            if (isFailing)
+              'errors': [
+                {'message': 'Database is busy'},
+              ],
+          };
+          await hold?.future;
+        }
+        return http.Response(
+          jsonEncode(answer),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      }),
+    );
+    final webSession = _MockWebSession();
+    when(webSession.clear).thenAnswer((_) async {});
+    auth = AuthRepository(
+      api: api,
+      cache: cache,
+      secureStorage: const FlutterSecureStorage(),
+      preferences: preferences,
+      webSession: webSession,
+    );
+    cubit = AuthCubit(auth, UsersRepository(api, CachedApi(api, cache)));
+  });
+
+  test('a session outlives the app', () async {
+    await cubit.signIn('me', 'password');
+    expect(cubit.state.user!.id, 'me');
+    expect(tokens, [null, 'secret']);
+
+    api.token = null;
+    expect((await auth.restore())!.id, 'me');
+    expect(api.token, 'secret');
+  });
+
+  test('signing out leaves nothing private on the device', () async {
+    await cubit.signIn('me', 'password');
+    await cache.write('inbox', {'private': true});
+    isOnline = false;
+    await cubit.signOut();
+    expect(cubit.state.isSignedIn, isFalse);
+    expect(api.token, isNull);
+    expect(await cache.read('inbox'), isNull);
+    expect(await auth.restore(), isNull);
+    expect(preferences.getKeys(), isEmpty);
+  });
+
+  test('a token that does not work changes nothing', () async {
+    account = null;
+    await expectLater(
+      cubit.signInWithToken('bad'),
+      throwsA(isA<NotSignedInException>()),
+    );
+    expect(api.token, isNull);
+    expect(await auth.restore(), isNull);
+  });
+
+  test('notices a session that has ended, but not a lost connection', () async {
+    await cubit.signIn('me', 'password');
+    isOnline = false;
+    await cubit.refresh();
+    expect(cubit.state.isSignedIn, isTrue);
+
+    isOnline = true;
+    account = null;
+    await cubit.refresh();
+    expect(cubit.state.isSignedIn, isFalse);
+    expect(api.token, isNull);
+  });
+
+  test('does not mistake a failure for the end of a session', () async {
+    await cubit.signIn('me', 'password');
+    isFailing = true;
+    await cubit.refresh();
+    expect(cubit.state.isSignedIn, isTrue);
+  });
+
+  test('ends the session on the server too', () async {
+    await cubit.signIn('me', 'password');
+    await cubit.signOut();
+    expect(cookies, ['loginToken=secret']);
+  });
+
+  test('a late answer does not undo what happened since', () async {
+    await cubit.signIn('me', 'password');
+    hold = Completer();
+    isAccepting = true;
+    final refresh = cubit.refresh();
+    await pumpEventQueue();
+    await cubit.updateSettings({'hideAFNonMemberInitialWarning': true});
+    final changed = cubit.state;
+    hold!.complete();
+    await refresh;
+    expect(cubit.state, changed);
+
+    hold = Completer();
+    final another = cubit.refresh();
+    await pumpEventQueue();
+    await cubit.signOut();
+    hold!.complete();
+    await another;
+    expect(cubit.state.isSignedIn, isFalse);
+    expect(preferences.getKeys(), isEmpty);
+  });
+
+  test('undoes a setting the server refuses', () async {
+    await cubit.signIn('me', 'password');
+    final before = cubit.state;
+    final change = cubit.updateSettings({
+      'hideAFNonMemberInitialWarning': true,
+    });
+    await expectLater(change, throwsA(isA<ApiException>()));
+    expect(cubit.state, before);
+  });
+}
