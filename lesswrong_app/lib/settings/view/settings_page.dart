@@ -6,6 +6,7 @@ import 'package:lesswrong_app/api/api.dart';
 import 'package:lesswrong_app/auth/require_account.dart';
 import 'package:lesswrong_app/injection.dart';
 import 'package:lesswrong_app/l10n/l10n.dart';
+import 'package:lesswrong_app/navigation/link_handling.dart';
 import 'package:lesswrong_app/navigation/open_link.dart';
 import 'package:lesswrong_app/settings/widgets/appearance_sheet.dart';
 import 'package:lesswrong_app/storage/storage.dart';
@@ -67,6 +68,7 @@ class SettingsPage extends StatelessWidget {
                 ),
               ),
             ],
+            const _LinksTile(),
             const _CacheTile(),
             const Divider(),
             ListTile(
@@ -75,24 +77,90 @@ class SettingsPage extends StatelessWidget {
               onTap: () => openInBrowser(context, _source),
             ),
             ListTile(
-              leading: const Icon(Icons.info_outline_rounded),
+              leading: const Icon(Icons.description_outlined),
               title: Text(l10n.settingsLicences),
-              onTap: () => unawaited(_showLicences(context)),
+              onTap: () => showLicensePage(
+                context: context,
+                applicationName: l10n.appTitle,
+              ),
             ),
+            const _VersionTile(),
           ],
         ),
       ),
     );
   }
+}
 
-  Future<void> _showLicences(BuildContext context) async {
-    final info = await PackageInfo.fromPlatform();
-    if (!context.mounted) return;
-    showLicensePage(
-      context: context,
-      applicationName: context.l10n.appTitle,
-      applicationVersion: '${info.version} (${info.buildNumber})',
-    );
+/// Which version this is, to compare or to report.
+class _VersionTile extends StatefulWidget {
+  const _VersionTile();
+
+  @override
+  State<_VersionTile> createState() => _VersionTileState();
+}
+
+class _VersionTileState extends State<_VersionTile> {
+  final Future<PackageInfo> _info = PackageInfo.fromPlatform();
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder(
+    future: _info,
+    builder: (context, snapshot) => ListTile(
+      leading: const Icon(Icons.info_outline_rounded),
+      title: Text(context.l10n.settingsVersion),
+      subtitle: switch (snapshot.data) {
+        null => null,
+        final info => Text('${info.version} (${info.buildNumber})'),
+      },
+    ),
+  );
+}
+
+/// The way to have links to the site open in the app, where the system leaves
+/// that to the user.
+class _LinksTile extends StatefulWidget {
+  const _LinksTile();
+
+  @override
+  State<_LinksTile> createState() => _LinksTileState();
+}
+
+class _LinksTileState extends State<_LinksTile> {
+  late final AppLifecycleListener _lifecycle;
+  bool? _isOn;
+
+  @override
+  void initState() {
+    super.initState();
+    // Back from the system's settings.
+    _lifecycle = AppLifecycleListener(onResume: () => unawaited(_check()));
+    unawaited(_check());
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  Future<void> _check() async {
+    final isOn = await LinkHandling.isOn();
+    if (mounted) setState(() => _isOn = isOn);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return switch (_isOn) {
+      null => const SizedBox.shrink(),
+      final isOn => ListTile(
+        leading: const Icon(Icons.add_link_rounded),
+        title: Text(l10n.settingsLinks),
+        subtitle: Text(isOn ? l10n.settingsLinksOn : l10n.settingsLinksOff),
+        onTap: LinkHandling.openSettings,
+      ),
+    };
   }
 }
 

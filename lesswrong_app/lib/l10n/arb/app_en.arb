@@ -970,5 +970,9 @@
         "type": "String"
       }
     }
-  }
+  },
+  "settingsLinks": "Open LessWrong links here",
+  "settingsLinksOn": "Links from other apps open in this one",
+  "settingsLinksOff": "Choose this app for them in the system settings",
+  "settingsVersion": "Version"
 }

@@ -457,5 +457,9 @@
   "startEraseTitle": "¿Borrar lo que hay en este dispositivo?",
   "startEraseMessage": "Se perderán las publicaciones guardadas, el historial de lectura y lo que aún no hayas enviado. Lo que está en LessWrong se queda allí.",
   "commentReplyTo": "Respuesta a {name}",
-  "eventYourTime": "{time} donde estás"
+  "eventYourTime": "{time} donde estás",
+  "settingsLinks": "Abrir aquí los enlaces de LessWrong",
+  "settingsLinksOn": "Los enlaces de otras aplicaciones se abren en esta",
+  "settingsLinksOff": "Elige esta aplicación para ellos en los ajustes del sistema",
+  "settingsVersion": "Versión"
 }
