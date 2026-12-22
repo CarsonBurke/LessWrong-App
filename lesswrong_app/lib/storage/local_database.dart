@@ -23,6 +23,9 @@ abstract final class LocalDatabase {
     );
   }
 
+  /// Throws away everything kept in it.
+  static Future<void> delete() => databaseFactory.deleteDatabase(_fileName);
+
   static Future<void> _create(Database db) async {
     final batch = db.batch()
       // Raw API responses, for instant and offline display. Pinned documents

@@ -6,7 +6,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:lesswrong_app/app/app.dart';
+import 'package:lesswrong_app/app/view/start_failure_app.dart';
 import 'package:lesswrong_app/injection.dart';
+import 'package:lesswrong_app/models/models.dart';
 import 'package:lesswrong_app/repositories/repositories.dart';
 import 'package:lesswrong_app/storage/storage.dart';
 
@@ -45,8 +47,27 @@ Future<void> bootstrap() async {
   unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
   LicenseRegistry.addLicense(_fontLicenses);
 
-  await configureDependencies();
-  final user = await getIt<AuthRepository>().restore();
+  await _start();
+}
+
+Future<void> _start() async {
+  final CurrentUser? user;
+  try {
+    await configureDependencies();
+    user = await getIt<AuthRepository>().restore();
+  } on Object catch (error, stackTrace) {
+    log('Could not start', error: error, stackTrace: stackTrace);
+    runApp(
+      StartFailureApp(
+        onRetry: _start,
+        onErase: () async {
+          await LocalDatabase.delete();
+          await _start();
+        },
+      ),
+    );
+    return;
+  }
 
   runApp(App(initialUser: user));
 
