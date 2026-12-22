@@ -1,9 +1,11 @@
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lesswrong_app/l10n/l10n.dart';
 import 'package:lesswrong_app/models/models.dart';
 import 'package:lesswrong_app/theme/theme.dart';
+import 'package:lesswrong_app/voting/voting.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Who wrote a comment, when, and in what capacity.
+/// Who wrote a comment, when, in what capacity, and how it was received.
 class CommentMeta extends StatelessWidget {
   const CommentMeta(
     this.comment, {
@@ -54,6 +56,14 @@ class CommentMeta extends StatelessWidget {
         if (isPostAuthor) _Badge(l10n.commentByPostAuthor),
         if (comment.reviewYear != null) _Badge(l10n.review),
         if (comment.isModerator) _Badge(l10n.commentByModerator),
+        Padding(
+          padding: const EdgeInsets.only(left: AppSpacing.sm),
+          child: KarmaCount(
+            context.select<InteractionsCubit, Votes>(
+              (cubit) => cubit.state.votesOf(comment.id, comment.votes),
+            ),
+          ),
+        ),
         if (posted != null)
           Padding(
             padding: const EdgeInsets.only(left: AppSpacing.sm),

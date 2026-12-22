@@ -73,6 +73,26 @@ void main() {
     cached = CachedApi(api, DocumentCache(await openTestDatabase()));
   });
 
+  test('the quick takes of a profile leave out the replies', () async {
+    final asked = <Json>[];
+    final comments = CommentsRepository(
+      LessWrongApi(
+        client: MockClient((request) async {
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          asked.add((body['variables'] as Json).object('selector')!);
+          return http.Response('{"data": {}}', 200);
+        }),
+      ),
+      cached,
+    );
+    await comments.fetchByUser('u', offset: 25, quickTakesOnly: true);
+    await comments.fetchByUser('u', offset: 25);
+    expect(asked.map((selector) => selector.keys.single), [
+      'topShortform',
+      'profileComments',
+    ]);
+  });
+
   test('removing a topic from a post withdraws the vote for it', () async {
     const topic = TagBrief(id: 't', name: 'AI', slug: 'ai');
     const saved = PostDraft(title: 'T', tags: [topic]);

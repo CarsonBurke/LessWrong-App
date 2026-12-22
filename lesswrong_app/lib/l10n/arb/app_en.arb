@@ -954,5 +954,13 @@
   "startFailedMessage": "What the app keeps on this device could not be opened. The device may be out of space.",
   "startErase": "Erase and start over",
   "startEraseTitle": "Erase what is on this device?",
-  "startEraseMessage": "Saved posts, reading history and anything you have not sent yet will be lost. What is on LessWrong stays there."
+  "startEraseMessage": "Saved posts, reading history and anything you have not sent yet will be lost. What is on LessWrong stays there.",
+  "commentReplyTo": "Reply to {name}",
+  "@commentReplyTo": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

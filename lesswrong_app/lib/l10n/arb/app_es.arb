@@ -455,5 +455,6 @@
   "startFailedMessage": "No se pudo abrir lo que la aplicación guarda en este dispositivo. Puede que no quede espacio.",
   "startErase": "Borrar y empezar de nuevo",
   "startEraseTitle": "¿Borrar lo que hay en este dispositivo?",
-  "startEraseMessage": "Se perderán las publicaciones guardadas, el historial de lectura y lo que aún no hayas enviado. Lo que está en LessWrong se queda allí."
+  "startEraseMessage": "Se perderán las publicaciones guardadas, el historial de lectura y lo que aún no hayas enviado. Lo que está en LessWrong se queda allí.",
+  "commentReplyTo": "Respuesta a {name}"
 }
