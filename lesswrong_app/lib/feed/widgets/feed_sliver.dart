@@ -23,12 +23,19 @@ PagedCubit<Post> pagedFeed(PostFeed feed, {int pageSize = 25}) {
 /// The posts of [feed] as part of a page about something else, a [P], which
 /// they are refreshed along with.
 class FeedSliver<P> extends StatelessWidget {
-  FeedSliver(this.feed, {this.emptyTitle, this.isInline = false})
-    : super(key: ValueKey(feed));
+  FeedSliver(
+    this.feed, {
+    this.emptyTitle,
+    this.isInline = false,
+    this.profileId,
+  }) : super(key: ValueKey(feed));
 
   final PostFeed feed;
   final String? emptyTitle;
   final bool isInline;
+
+  /// Whose profile this is on, if it is.
+  final String? profileId;
 
   @override
   Widget build(BuildContext context) => PagedProvider(
@@ -40,7 +47,11 @@ class FeedSliver<P> extends StatelessWidget {
           isInline: isInline,
           // The post that holds somebody's quick takes is not one to read.
           where: (post) => !post.isShortform,
-          itemBuilder: (_, post) => PostTile(post, key: ValueKey(post.id)),
+          itemBuilder: (_, post) => PostTile(
+            post,
+            key: ValueKey(post.id),
+            profileId: profileId,
+          ),
         ),
       ),
     ),

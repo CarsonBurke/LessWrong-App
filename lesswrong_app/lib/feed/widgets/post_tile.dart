@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart' as intl;
 import 'package:lesswrong_app/auth/require_account.dart';
 import 'package:lesswrong_app/content/widgets/content_image.dart';
 import 'package:lesswrong_app/feed/post_actions.dart';
@@ -28,6 +27,7 @@ class PostTile extends StatelessWidget {
     this.showExcerpt = true,
     this.isSwipeable = true,
     this.progress,
+    this.profileId,
     super.key,
   });
 
@@ -40,6 +40,9 @@ class PostTile extends StatelessWidget {
 
   /// How far this device has read, from 0 to 1.
   final double? progress;
+
+  /// Whose profile this is on. Naming them for each post would say nothing.
+  final String? profileId;
 
   @override
   Widget build(BuildContext context) {
@@ -57,6 +60,7 @@ class PostTile extends StatelessWidget {
         post: post,
         showExcerpt: showExcerpt,
         progress: progress,
+        profileId: profileId,
       ),
     );
     return isSwipeable ? _Swipe(post: post, child: tile) : tile;
@@ -68,11 +72,13 @@ class _Content extends StatelessWidget {
     required this.post,
     required this.showExcerpt,
     required this.progress,
+    required this.profileId,
   });
 
   final Post post;
   final bool showExcerpt;
   final double? progress;
+  final String? profileId;
 
   @override
   Widget build(BuildContext context) {
@@ -140,7 +146,7 @@ class _Content extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppSpacing.sm),
-          PostMeta(post),
+          PostMeta(post, profileId: profileId),
           if (progress != null && progress > 0.02)
             Padding(
               padding: const EdgeInsets.only(top: AppSpacing.sm),
@@ -207,9 +213,15 @@ class PostTitle extends StatelessWidget {
 
 /// Karma, author, age, length and comments, in that order of interest.
 class PostMeta extends StatelessWidget {
-  const PostMeta(this.post, {super.key});
+  const PostMeta(this.post, {this.profileId, super.key});
+
+  /// How much of the line is for more than the names of the authors. They get
+  /// what the rest leaves them, and at least the remainder.
+  static const _maxForRest = 0.7;
+  static const _separator = '  ·  ';
 
   final Post post;
+  final String? profileId;
 
   @override
   Widget build(BuildContext context) {
@@ -223,15 +235,26 @@ class PostMeta extends StatelessWidget {
       (cubit) => cubit.state.isSaved(post.id),
     );
     final event = post.event;
-    final startTime = event?.startTime?.toLocal();
     final posted = post.postedAt;
     final readMinutes = post.readMinutes;
     // Remembered posts and drafts have no statistics to show.
     final hasStats = posted != null && !post.isDraft;
     final byline = [
-      post.author?.displayName ?? l10n.authorHidden,
-      for (final coauthor in post.coauthors) coauthor.displayName,
+      if (post.author == null) l10n.authorHidden,
+      for (final author in [?post.author, ...post.coauthors])
+        if (author.id != profileId) author.displayName,
     ].join(', ');
+    final details = [
+      if (event == null && posted != null) l10n.timeAgoShort(posted),
+      if (event == null && readMinutes != null && readMinutes > 0)
+        l10n.postMinutes(readMinutes),
+    ];
+    Widget text(Iterable<String> parts) => Text(
+      parts.where((part) => part.isNotEmpty).join(_separator),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: style,
+    );
     return Row(
       children: [
         if (hasStats) ...[
@@ -239,26 +262,37 @@ class PostMeta extends StatelessWidget {
           const SizedBox(width: AppSpacing.sm),
         ],
         Expanded(
-          child: Text(
-            [
-              if (startTime != null)
-                intl.DateFormat.MMMEd(
-                  Localizations.localeOf(context).toString(),
-                ).add_jm().format(startTime),
-              if (event != null && event.isOnline)
-                l10n.online
-              else if (event != null && event.location.isNotEmpty)
-                event.location
-              else
-                byline,
-              if (event == null && posted != null) l10n.timeAgoShort(posted),
-              if (event == null && readMinutes != null && readMinutes > 0)
-                l10n.postMinutes(readMinutes),
-            ].join('  ·  '),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: style,
-          ),
+          child: event != null
+              ? text([
+                  l10n.eventStart(event),
+                  if (event.isOnline)
+                    l10n.online
+                  else if (event.location.isNotEmpty)
+                    event.location
+                  else
+                    byline,
+                ])
+              : byline.isEmpty || details.isEmpty
+              ? text([byline, ...details])
+              // Long names give way to the rest, instead of pushing it out.
+              : LayoutBuilder(
+                  builder: (context, constraints) => Row(
+                    children: [
+                      Flexible(child: text([byline])),
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: constraints.maxWidth * _maxForRest,
+                        ),
+                        child: Text(
+                          _separator + details.join(_separator),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: style,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
         ),
         if (isSaved)
           Padding(

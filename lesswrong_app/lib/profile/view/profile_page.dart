@@ -128,7 +128,10 @@ class _ProfilePageState extends State<ProfilePage> {
             ),
           ),
         ),
-        FeedSliver<UserProfile>(PostFeed.byUser(id, sort: _postSort)),
+        FeedSliver<UserProfile>(
+          PostFeed.byUser(id, sort: _postSort),
+          profileId: id,
+        ),
       ],
       _Section.comments => [
         SliverReadableWidth(
