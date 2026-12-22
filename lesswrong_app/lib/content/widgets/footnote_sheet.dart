@@ -9,7 +9,15 @@ import 'package:material_ui/material_ui.dart';
 /// the page and back.
 void showFootnote(BuildContext context, ContentScope scope, FootnoteRun run) {
   final footnote = scope.document.footnotes[run.id];
-  if (footnote == null) return;
+  if (footnote == null) {
+    // The note is somewhere in the text.
+    final block = [
+      for (final prefix in const ['fn', 'fn-', 'fn:', ''])
+        ?scope.document.blockAt('$prefix${run.id}'),
+    ].firstOrNull;
+    if (block != null) scope.onAnchorTap?.call(block);
+    return;
+  }
   showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,

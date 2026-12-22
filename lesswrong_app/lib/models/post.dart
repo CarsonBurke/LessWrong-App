@@ -392,6 +392,14 @@ fragment PostDetail on Post {
 }
 ''';
 
+  PostDetail withoutSequence() => PostDetail(
+    post: post,
+    html: html,
+    glossary: glossary,
+    moderationGuidelinesHtml: moderationGuidelinesHtml,
+    canEdit: canEdit,
+  );
+
   final Post post;
   final String html;
   final List<GlossaryTerm> glossary;

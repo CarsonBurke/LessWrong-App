@@ -261,6 +261,90 @@ void main() {
       expect(cubit.state.voice.isPlaying, isTrue);
     });
 
+    test('still counts as playing while the next post loads', () async {
+      final loading = Completer<Snapshot<PostDetail>>();
+      when(
+        () => posts.watchPost(any(), sequenceId: any(named: 'sequenceId')),
+      ).thenAnswer((_) => Stream.fromFuture(loading.future));
+      await cubit.start(narrated, sequenceId: 's');
+      voices.single.finish();
+      await pumpEventQueue();
+      expect(session.isShownPlaying, isTrue);
+
+      await cubit.pause();
+      expect(session.isShownPlaying, isFalse);
+      loading.complete(const Snapshot(silent));
+      await pumpEventQueue();
+      expect(cubit.state.isAbout('narrated'), isTrue);
+      expect(cubit.state.voice.isPlaying, isFalse);
+    });
+
+    test('waits to hear what comes after the next post', () async {
+      const onward = PostDetail(
+        post: Post(id: 'silent', title: 'Silent'),
+        html: '<p>First.</p>',
+        sequence: SequenceBrief(id: 's', title: 'S'),
+        next: Post(id: 'third'),
+      );
+      final stored = Snapshot(silent, cachedAt: DateTime(2026));
+      Stream<Snapshot<PostDetail>> answers({required bool isOnline}) async* {
+        yield stored;
+        if (!isOnline) throw const NetworkException('offline');
+        yield const Snapshot(onward);
+      }
+
+      when(
+        () => posts.watchPost(any(), sequenceId: any(named: 'sequenceId')),
+      ).thenAnswer((_) => answers(isOnline: true));
+      await cubit.start(narrated, sequenceId: 's');
+      voices.single.finish();
+      await pumpEventQueue();
+      expect(cubit.state.detail, onward);
+
+      when(
+        () => posts.watchPost(any(), sequenceId: any(named: 'sequenceId')),
+      ).thenAnswer((_) => answers(isOnline: false));
+      await cubit.start(narrated, sequenceId: 's');
+      voices.last.finish();
+      await pumpEventQueue();
+      expect(cubit.state.detail, silent);
+      expect(cubit.state.voice.isPlaying, isTrue);
+    });
+
+    test('does not wait long on a bad connection', () {
+      fakeAsync((async) {
+        // Like a request under way, which does not let itself be cancelled.
+        Stream<Snapshot<PostDetail>> hanging(PostDetail stored) async* {
+          yield Snapshot(stored, cachedAt: DateTime(2026));
+          await Completer<void>().future;
+        }
+
+        void playUpTo(PostDetail stored) {
+          when(
+            () => posts.watchPost(any(), sequenceId: any(named: 'sequenceId')),
+          ).thenAnswer((_) => hanging(stored));
+          unawaited(cubit.start(narrated, sequenceId: 's'));
+          async.flushMicrotasks();
+          voices.last.finish();
+          async.flushMicrotasks();
+        }
+
+        playUpTo(silent);
+        expect(cubit.state.isAbout('narrated'), isTrue);
+        async.elapse(const Duration(seconds: 5));
+        expect(cubit.state.detail, silent);
+
+        // Knows what comes after it already.
+        final known = PostDetail(
+          post: silent.post,
+          html: silent.html,
+          sequence: const SequenceBrief(id: 's', title: 'S'),
+        );
+        playUpTo(known);
+        expect(cubit.state.detail, known);
+      });
+    });
+
     test('stops when it is not a sequence', () async {
       await cubit.start(narrated);
       voices.single.finish();
@@ -286,6 +370,8 @@ void main() {
       voices.single.finish();
       await pumpEventQueue();
       expect(cubit.state.failures, 1);
+      expect(cubit.state.voice.isPlaying, isFalse);
+      expect(session.isShownPlaying, isFalse);
     });
   });
 

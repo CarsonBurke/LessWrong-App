@@ -209,10 +209,9 @@ class _Parser {
     required TextMarks marks,
     required String? href,
   }) {
-    if (_isFootnoteSection(element)) {
-      _readFootnotes(element);
-      return const [];
-    }
+    if (element.classes.contains('footnotes-sep')) return const [];
+    // Notes that are not marked up as such stay where they are.
+    if (_isFootnoteSection(element) && _readFootnotes(element)) return const [];
     final special = _specialBlock(element);
     if (special != null) return special();
 
@@ -361,19 +360,27 @@ class _Parser {
 
   ListBlock _parseList(dom.Element element) {
     final items = <List<ContentBlock>>[];
-    for (final child in element.children) {
-      if (child.localName != 'li') {
-        // Lists nested directly in lists are invalid but common; they belong
-        // to the item before them.
-        final nested = _parseBlocks([child]);
-        if (nested.isEmpty) continue;
-        if (items.isEmpty) {
-          items.add(nested);
-        } else {
-          items.last.addAll(nested);
-        }
+    var loose = <dom.Node>[];
+
+    // Lists and text directly in a list are invalid but common; they belong to
+    // the item before them.
+    void addLoose() {
+      final content = _parseBlocks(loose);
+      loose = [];
+      if (content.isEmpty) return;
+      if (items.isEmpty) {
+        items.add([...content]);
+      } else {
+        items.last.addAll(content);
+      }
+    }
+
+    for (final child in element.nodes) {
+      if (child is! dom.Element || child.localName != 'li') {
+        loose.add(child);
         continue;
       }
+      addLoose();
       final content = _parseBlocks(child.nodes).toList();
       if (content.isEmpty) continue;
       // Newer editors wrap a nested list in an item of its own.
@@ -384,6 +391,7 @@ class _Parser {
         items.add(content);
       }
     }
+    addLoose();
     return ListBlock(
       items,
       isOrdered: element.localName == 'ol',
@@ -572,10 +580,12 @@ class _Parser {
     return classes.contains('footnotes') ||
         classes.contains('footnotes-sep') ||
         classes.contains('footnote-section') ||
+        (classes.contains('footnote') && element.localName == 'div') ||
         element.attributes.containsKey('data-footnote-section');
   }
 
-  void _readFootnotes(dom.Element section) {
+  /// Whether there were any.
+  bool _readFootnotes(dom.Element section) {
     final items = section.localName == 'li'
         ? [section]
         : section
@@ -584,7 +594,8 @@ class _Parser {
                 (item) =>
                     item.id.startsWith('fn') ||
                     item.classes.contains('footnote-item'),
-              );
+              )
+              .toList();
     for (final (index, item) in items.indexed) {
       item
           .querySelectorAll('.footnote-back-link, .footnote-backref')
@@ -597,6 +608,7 @@ class _Parser {
         children: children,
       );
     }
+    return items.isNotEmpty;
   }
 
   static void _remove(dom.Node node) => node.remove();

@@ -151,6 +151,9 @@ class PagedCubit<T> extends Cubit<PagedState<T>> {
   /// Where the next page starts.
   Object? _next;
 
+  /// How many items were dropped by [remove].
+  int _removed = 0;
+
   Completer<void>? _load;
 
   /// Loads or reloads from the top, keeping the current items until new ones
@@ -218,12 +221,13 @@ class PagedCubit<T> extends Cubit<PagedState<T>> {
       return;
     }
     final load = _load;
+    final removedBefore = _removed;
     emit(state.copyWith(isLoadingMore: true, moreError: () => null));
     try {
       final page = await _nextPage(next, pageSize);
       if (isClosed || load != _load) return;
       final items = _distinct(state.items, page.items);
-      _next = page.next;
+      _next = _movedUp(page.next, by: _removed - removedBefore);
       emit(
         state.copyWith(
           items: items,
@@ -245,7 +249,23 @@ class PagedCubit<T> extends Cubit<PagedState<T>> {
     }
   }
 
-  /// Applies a local change, such as removing a dismissed item.
+  /// Drops an item that is gone from the source as well, where those after it
+  /// have moved up.
+  void remove(Object id) {
+    final items = [
+      for (final item in state.items)
+        if (_idOf(item) != id) item,
+    ];
+    final removed = state.items.length - items.length;
+    _removed += removed;
+    _next = _movedUp(_next, by: removed);
+    emit(state.copyWith(items: items));
+  }
+
+  static Object? _movedUp(Object? next, {required int by}) =>
+      next is int ? next - by : next;
+
+  /// Applies a local change, such as marking an item as read.
   void update(List<T> Function(List<T> items) change) =>
       emit(state.copyWith(items: change(state.items)));
 

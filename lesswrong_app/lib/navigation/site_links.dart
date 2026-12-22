@@ -17,12 +17,20 @@ abstract final class SiteLinks {
       return null;
     }
 
-    final path = uri.pathSegments.where((part) => part.isNotEmpty).toList();
+    final List<String> path;
+    final Map<String, String> parameters;
+    try {
+      path = uri.pathSegments.where((part) => part.isNotEmpty).toList();
+      parameters = uri.queryParameters;
+    } on FormatException {
+      // Escapes that do not spell anything.
+      return null;
+    }
     if (path.isEmpty) return '/home';
-    final parameters = uri.queryParameters;
     final fragment = uri.fragment;
     // Older links put the comment in the fragment.
-    final isComment = _documentId.hasMatch(fragment);
+    final isComment =
+        _documentId.hasMatch(fragment) && !_word.hasMatch(fragment);
     final commentId = parameters['commentId'] ?? (isComment ? fragment : null);
     final section = isComment || fragment.isEmpty ? null : fragment;
 
@@ -152,4 +160,7 @@ abstract final class SiteLinks {
   /// Ids are 17 characters without the easily confused ones, or longer for
   /// documents that were migrated.
   static final _documentId = RegExp(r'^[0-9A-Za-z]{17,24}$');
+
+  /// A long word, as in a heading, looks like an id but for its letters.
+  static final _word = RegExp(r'^[A-Z]?[a-z]+$');
 }

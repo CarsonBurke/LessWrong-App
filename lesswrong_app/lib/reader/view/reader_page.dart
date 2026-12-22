@@ -615,7 +615,8 @@ class _ReaderState extends State<_Reader> with WidgetsBindingObserver {
         ),
     ];
     _updateHighlights();
-    if (flow != null && _isFollowing.value) _keepInView(sentence!);
+    final isOnTop = ModalRoute.of(context)?.isCurrent ?? true;
+    if (flow != null && _isFollowing.value && isOnTop) _keepInView(sentence!);
   }
 
   /// Turns the page once the voice nears the end of it.

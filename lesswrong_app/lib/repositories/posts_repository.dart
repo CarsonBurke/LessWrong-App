@@ -62,8 +62,21 @@ class PostsRepository {
     );
   }
 
+  /// A post, as part of the sequence it is being read in, if any.
   Stream<Snapshot<PostDetail>> watchPost(String id, {String? sequenceId}) =>
-      _cached.watch(postQuery(id, sequenceId: sequenceId)).mapData(_readPost);
+      _cached.watch(postQuery(id, sequenceId: sequenceId)).map((snapshot) {
+        final detail = _readPost(snapshot.data);
+        // The stored copy may be from when it was read elsewhere, with other
+        // neighbours.
+        final isElsewhere =
+            !snapshot.isFresh &&
+            sequenceId != null &&
+            detail.sequence?.id != sequenceId;
+        return Snapshot(
+          isElsewhere ? detail.withoutSequence() : detail,
+          cachedAt: snapshot.cachedAt,
+        );
+      });
 
   Future<PostDetail> fetchPost(String id, {String? sequenceId}) async =>
       _readPost(await _cached.fetch(postQuery(id, sequenceId: sequenceId)));

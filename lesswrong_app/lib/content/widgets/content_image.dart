@@ -23,12 +23,6 @@ class ContentImage extends StatelessWidget {
   Widget build(BuildContext context) {
     final scope = ContentScope.of(context);
     final caption = image.caption;
-    // Small renditions authors chose for desktop would be unreadable here.
-    final widthFactor = switch (image.widthFactor) {
-      final factor? when factor < 0.5 => factor * 1.6,
-      final factor? => (factor * 1.25).clamp(0.0, 1.0),
-      null => 1.0,
-    };
     return Column(
       children: [
         GestureDetector(
@@ -36,7 +30,7 @@ class ContentImage extends StatelessWidget {
           child: Hero(
             tag: image,
             child: FractionallySizedBox(
-              widthFactor: widthFactor,
+              widthFactor: image.shownWidthFactor,
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(AppSpacing.xs),
                 child: ContentNetworkImage(

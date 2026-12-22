@@ -39,7 +39,35 @@ void main() {
     expect(ContentParser.parse('<p>a<script>b</script></p>').plainText, 'a');
   });
 
+  test('keeps text that is directly in a list', () {
+    final document = ContentParser.parse(
+      '<ol>Before<li>One</li> And <em>more</em><li>Two</li><p>End</p></ol>',
+    );
+    expect((document.blocks.single as ListBlock).items, hasLength(3));
+    expect(document.plainText, 'Before\n\nOne\n\nAnd more\n\nTwo\n\nEnd');
+  });
+
   group('footnotes', () {
+    test('that are ordinary paragraphs stay in the text', () {
+      final document = ContentParser.parse('''
+<p>Claim<sup><a href="#fn1x8" id="fn1x8-bk">1</a></sup></p>
+<div class="footnotes">
+  <p><sup><a href="#fn1x8-bk" id="fn1x8">1</a></sup>Source</p>
+  <p>Another</p>
+</div>''');
+      expect(document.plainText, contains('Source'));
+      expect(document.blockAt('fn1x8'), 1);
+      expect(document.blocks, hasLength(3));
+    });
+
+    test('from older markdown', () {
+      final document = ContentParser.parse('''
+<p>Claim<sup id="fnref:a"><a class="footnote-ref" href="#fn:a">1</a></sup></p>
+<div class="footnote"><hr><ol><li id="fn:a"><p>Source</p></li></ol></div>''');
+      expect(document.footnotes.keys, ['a']);
+      expect(document.blocks, hasLength(1));
+    });
+
     test('from the current editor', () {
       final document = ContentParser.parse('''
 <p>Claim<span class="footnote-reference" data-footnote-reference=""

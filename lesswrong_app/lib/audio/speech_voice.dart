@@ -77,8 +77,11 @@ class SpeechVoice extends Voice {
     _hasStarted = false;
     _watchdog?.cancel();
     _watchdog = Timer(_patience, () => _onError('no response'));
+    final start = _passageStart;
     // The plugin calls normal speed 0.5 on every platform.
     await _tts.setSpeechRate(_speed / 2);
+    // Paused or sent elsewhere in the meantime.
+    if (!state.isPlaying || start != _passageStart) return;
     await _tts.speak('$passage');
   }
 

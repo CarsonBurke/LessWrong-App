@@ -13,6 +13,8 @@ void main() {
         '/posts/$id/a-post?commentId=$comment',
     '/posts/$id/a-post#$comment': '/posts/$id/a-post?commentId=$comment',
     '/posts/$id/a-post#A_heading': '/posts/$id/a-post#A_heading',
+    '/posts/$id/a-post#Superintelligence':
+        '/posts/$id/a-post#Superintelligence',
     '/posts/$id/a%3Fb%2Fc': '/posts/$id/a%3Fb%2Fc',
     '/users/x%3FcommentId=y': '/users/x%3FcommentId=y',
     '/lw/2k/a_post': '/posts/legacy/2k',
@@ -58,6 +60,11 @@ void main() {
     expect(isSite('http://www.lesswrong.com/'), isFalse);
     expect(isSite('javascript:alert(1)'), isFalse);
     expect(isSite(''), isFalse);
+  });
+
+  test('leaves what cannot be read to the browser', () {
+    final link = Uri.parse('https://www.lesswrong.com/tag/caf%E9');
+    expect(SiteLinks.resolve(link), isNull);
   });
 
   test('leaves other sites and pages the app lacks to the browser', () {

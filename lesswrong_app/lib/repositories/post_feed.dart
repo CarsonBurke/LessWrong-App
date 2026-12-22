@@ -105,7 +105,12 @@ class PostFeed extends Equatable {
     : this({
         'timeframe': {
           'after': day.toUtc().toIso8601String(),
-          'before': day.add(const Duration(days: 1)).toUtc().toIso8601String(),
+          'before': DateTime(
+            day.year,
+            day.month,
+            // Not 24 hours later, as some days have more or fewer.
+            day.day + 1,
+          ).toUtc().toIso8601String(),
           'sortedBy': 'top',
         },
       });

@@ -50,6 +50,16 @@ class _RenderIntrinsicWidthHint extends RenderProxyBox {
 
   @override
   double computeMaxIntrinsicHeight(double width) => 0;
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) =>
+      constraints.constrain(Size(_width, 0));
+
+  @override
+  double? computeDryBaseline(
+    BoxConstraints constraints,
+    TextBaseline baseline,
+  ) => null;
 }
 
 /// Lets a formula sit in text whose size is asked for before it is laid out,

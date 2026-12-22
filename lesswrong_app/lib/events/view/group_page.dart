@@ -124,7 +124,10 @@ class _GroupIntroduction extends StatelessWidget {
             ListTile(
               leading: const Icon(Icons.link_rounded),
               title: Text(label),
-              onTap: () => openLink(context, url),
+              onTap: () => openLink(
+                context,
+                url.contains('://') ? url : 'https://$url',
+              ),
             ),
           if (group.html.isNotEmpty)
             Padding(

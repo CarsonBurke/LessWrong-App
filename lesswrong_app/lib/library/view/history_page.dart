@@ -56,12 +56,7 @@ class _HistoryPageState extends State<HistoryPage> {
   }
 
   Future<void> _forget(Reading reading) async {
-    _readings.update(
-      (readings) => [
-        for (final item in readings)
-          if (item.post.id != reading.post.id) item,
-      ],
-    );
+    _readings.remove(reading.post.id);
     await _store.forget(reading.post.id);
   }
 

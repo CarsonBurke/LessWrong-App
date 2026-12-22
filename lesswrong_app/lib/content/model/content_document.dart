@@ -156,6 +156,14 @@ final class ImageBlock extends ContentBlock {
   final double? widthFactor;
   final double? aspectRatio;
   final String? href;
+
+  /// Share of the width it gets on a phone, where small renditions chosen for
+  /// a desktop would be unreadable.
+  double get shownWidthFactor => switch (widthFactor) {
+    final factor? when factor < 0.5 => factor * 1.6,
+    final factor? => (factor * 1.25).clamp(0.0, 1.0),
+    null => 1.0,
+  };
 }
 
 final class MathBlock extends ContentBlock {
@@ -343,13 +351,22 @@ class ContentDocument {
       flows.map((entry) => entry.flow.plainText).join('\n\n');
 }
 
-/// Every image within [block], in reading order.
-Iterable<ImageBlock> imagesIn(ContentBlock block) => switch (block) {
-  final ImageBlock image => [image],
-  QuoteBlock(:final children) ||
-  DetailsBlock(:final children) ||
-  ModelTextBlock(:final children) ||
-  DialogueBlock(:final children) => children.expand(imagesIn),
-  ListBlock(:final items) => items.expand((item) => item.expand(imagesIn)),
-  _ => const [],
-};
+/// Every image within [block], in reading order. Those in spoilers are only
+/// for who asks for them.
+Iterable<ImageBlock> imagesIn(
+  ContentBlock block, {
+  bool withSpoilers = false,
+}) {
+  Iterable<ImageBlock> within(ContentBlock block) =>
+      imagesIn(block, withSpoilers: withSpoilers);
+  return switch (block) {
+    final ImageBlock image => [image],
+    QuoteBlock(:final children) ||
+    DetailsBlock(:final children) ||
+    ModelTextBlock(:final children) ||
+    DialogueBlock(:final children) => children.expand(within),
+    SpoilerBlock(:final children) when withSpoilers => children.expand(within),
+    ListBlock(:final items) => items.expand((item) => item.expand(within)),
+    _ => const [],
+  };
+}

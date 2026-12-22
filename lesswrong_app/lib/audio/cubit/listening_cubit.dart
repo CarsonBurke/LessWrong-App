@@ -11,6 +11,7 @@ import 'package:lesswrong_app/audio/voice.dart';
 import 'package:lesswrong_app/content/content_parser.dart';
 import 'package:lesswrong_app/models/models.dart';
 import 'package:lesswrong_app/repositories/repositories.dart';
+import 'package:lesswrong_app/resource/snapshot.dart';
 import 'package:lesswrong_app/storage/storage.dart';
 
 /// A place in a post to start listening from.
@@ -249,7 +250,20 @@ class ListeningCubit extends Cubit<ListeningState> implements MediaControls {
   }
 
   void _onVoice(VoiceState voice) {
-    emit(state.copyWith(voice: voice));
+    // Between two posts this still counts as playing. The system would not
+    // let the app go on in the background if it were to stop.
+    final isGoingOn =
+        voice.isFinished &&
+        state.sequenceId != null &&
+        state.detail?.next != null &&
+        state.sleepTimer is! SleepAtEndOfPost;
+    emit(
+      state.copyWith(
+        voice: isGoingOn
+            ? voice.copyWith(isPlaying: true, isLoading: true)
+            : voice,
+      ),
+    );
     _show();
     _remember();
     if (voice.isFinished) unawaited(_onFinished());
@@ -321,6 +335,46 @@ class ListeningCubit extends Cubit<ListeningState> implements MediaControls {
     if (state.sequenceId != null) await playNext();
   }
 
+  /// How long to be silent for the sake of knowing what comes after a post.
+  static const _patience = Duration(seconds: 5);
+
+  /// The next post, knowing what comes after it. Settles for not knowing when
+  /// there is no connection, or a bad one.
+  Future<PostDetail> _fetchNext(String id, String? sequenceId) {
+    final result = Completer<PostDetail>();
+    PostDetail? stored;
+    Timer? patience;
+    late final StreamSubscription<Snapshot<PostDetail>> subscription;
+
+    void settle([Object error = const NotFoundException()]) {
+      if (result.isCompleted) return;
+      patience?.cancel();
+      // Not awaited: that would wait for the request under way.
+      unawaited(subscription.cancel());
+      if (stored case final detail? when error is ApiException) {
+        result.complete(detail);
+      } else {
+        result.completeError(error);
+      }
+    }
+
+    subscription = _posts
+        .watchPost(id, sequenceId: sequenceId)
+        .listen(
+          (snapshot) {
+            final detail = stored = snapshot.data;
+            if (snapshot.isFresh || detail.sequence?.id == sequenceId) {
+              settle();
+            } else {
+              patience = Timer(_patience, settle);
+            }
+          },
+          onError: settle,
+          onDone: settle,
+        );
+    return result.future;
+  }
+
   /// Goes on to the next post of the sequence.
   Future<void> playNext() async {
     final next = state.detail?.next;
@@ -328,17 +382,20 @@ class ListeningCubit extends Cubit<ListeningState> implements MediaControls {
     if (next == null) return;
     final request = ++_request;
     try {
-      final snapshot = await _posts
-          .watchPost(next.id, sequenceId: sequenceId)
-          .first;
+      final detail = await _fetchNext(next.id, sequenceId);
       if (request != _request) return;
-      await _readings.open(snapshot.data.post);
+      await _readings.open(detail.post);
       if (request != _request) return;
-      await start(snapshot.data, sequenceId: sequenceId);
+      await start(detail, sequenceId: sequenceId);
     } on ApiException {
-      if (request == _request) {
-        emit(state.copyWith(failures: state.failures + 1));
-      }
+      if (request != _request) return;
+      emit(
+        state.copyWith(
+          failures: state.failures + 1,
+          voice: _voice?.state ?? state.voice,
+        ),
+      );
+      _show();
     }
   }
 
@@ -404,12 +461,15 @@ class ListeningCubit extends Cubit<ListeningState> implements MediaControls {
   @override
   Future<void> pause() async {
     _isWanted = false;
+    // Not on to the next post, either.
+    if (state.voice.isFinished) _request++;
     // Said here too, as a voice that has yet to start has nothing to report.
     emit(
       state.copyWith(
         voice: state.voice.copyWith(isPlaying: false, isLoading: false),
       ),
     );
+    _show();
     await _voice?.pause();
     _remember(isFinal: true);
   }

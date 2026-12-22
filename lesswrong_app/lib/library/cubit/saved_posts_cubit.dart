@@ -83,9 +83,15 @@ class SavedPostsCubit extends Cubit<SavedPostsState> {
   Future<void> _downloadImages(String html) async {
     final document = await ContentParser.parseAsync(html);
     final width = _imageWidth();
-    for (final image in document.blocks.expand(imagesIn)) {
+    final images = document.blocks.expand(
+      (block) => imagesIn(block, withSpoilers: true),
+    );
+    for (final image in images) {
+      final pixels = (width * image.shownWidthFactor).ceil();
       try {
-        await ContentImageCache().downloadFile(sizedImageUrl(image.url, width));
+        await ContentImageCache().downloadFile(
+          sizedImageUrl(image.url, pixels),
+        );
       } on Object {
         continue;
       }

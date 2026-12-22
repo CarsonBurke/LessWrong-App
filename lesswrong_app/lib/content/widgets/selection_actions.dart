@@ -1,4 +1,5 @@
 import 'package:lesswrong_app/l10n/l10n.dart';
+import 'package:lesswrong_app/theme/theme.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -26,10 +27,38 @@ class SelectionActions extends StatefulWidget {
 }
 
 class _SelectionActionsState extends State<SelectionActions> {
+  final GlobalKey<SelectionAreaState> _area = GlobalKey();
   String _selected = '';
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // The menu floats above all pages, including one that opens on top.
+    if (!(ModalRoute.isCurrentOf(context) ?? true)) {
+      _area.currentState?.selectableRegion.hideToolbar();
+    }
+  }
+
+  /// Where the menu goes.
+  ///
+  /// [SelectableRegionState.contextMenuAnchors] would do, but fails once one
+  /// end of the selection has scrolled so far away that it is no longer built.
+  TextSelectionToolbarAnchors _anchors(SelectableRegionState region) {
+    final style = ContentTheme.of(context).body;
+    final lineHeight = MediaQuery.textScalerOf(context).scale(
+      style.fontSize! * (style.height ?? 1),
+    );
+    return TextSelectionToolbarAnchors.fromSelection(
+      renderBox: region.context.findRenderObject()! as RenderBox,
+      startGlyphHeight: lineHeight,
+      endGlyphHeight: lineHeight,
+      selectionEndpoints: region.selectionEndpoints,
+    );
+  }
+
+  @override
   Widget build(BuildContext context) => SelectionArea(
+    key: _area,
     onSelectionChanged: (content) =>
         _selected = content?.plainText.trim() ?? '',
     contextMenuBuilder: (context, region) {
@@ -46,7 +75,7 @@ class _SelectionActionsState extends State<SelectionActions> {
             },
           );
       return AdaptiveTextSelectionToolbar.buttonItems(
-        anchors: region.contextMenuAnchors,
+        anchors: _anchors(region),
         buttonItems: [
           if (widget.onQuote case final onQuote?) item(l10n.quote, onQuote),
           if (widget.onReact case final onReact?) item(l10n.react, onReact),

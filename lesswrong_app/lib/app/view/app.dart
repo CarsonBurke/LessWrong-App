@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter/services.dart';
@@ -39,7 +40,7 @@ class App extends StatelessWidget {
       BlocProvider(create: (_) => InteractionsCubit(getIt(), getIt(), getIt())),
       BlocProvider(create: (_) => UnreadCubit(getIt())),
       BlocProvider(
-        create: (_) => SavedPostsCubit(getIt(), imageWidth: _screenWidth),
+        create: (_) => SavedPostsCubit(getIt(), imageWidth: _textWidth),
       ),
       BlocProvider(
         create: (context) => ListeningCubit(
@@ -53,8 +54,16 @@ class App extends StatelessWidget {
     child: const _AppView(),
   );
 
-  static int _screenWidth() =>
-      PlatformDispatcher.instance.views.first.physicalSize.shortestSide.round();
+  /// How wide a post's text is with the device held upright, in pixels.
+  static int _textWidth() {
+    final view = PlatformDispatcher.instance.views.first;
+    final width = math.min(
+      view.physicalSize.shortestSide / view.devicePixelRatio,
+      AppSpacing.readableWidth,
+    );
+    return ((width - 2 * AppSpacing.readingGutter) * view.devicePixelRatio)
+        .ceil();
+  }
 }
 
 class _AppView extends StatefulWidget {

@@ -16,8 +16,10 @@ import 'package:share_plus/share_plus.dart';
 /// Shows where a link leads without leaving the page: a summary of a post,
 /// comment, topic or person, and what can be done with the address.
 Future<void> showLinkPreview(BuildContext context, String href) async {
+  final target = Uri.tryParse(href.trim());
+  if (target == null) return context.showMessage(context.l10n.postOpenFailed);
   HapticFeedback.selectionClick().ignore();
-  final uri = ApiConfig.baseUri.resolve(href);
+  final uri = ApiConfig.baseUri.resolveUri(target);
   final location = SiteLinks.resolve(uri);
   await showActionSheet(
     context,

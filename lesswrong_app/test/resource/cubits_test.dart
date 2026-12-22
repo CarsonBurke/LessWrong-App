@@ -86,6 +86,38 @@ void main() {
       expect(cubit.state.hasMore, isFalse);
     });
 
+    test('skips nothing after items were removed for good', () async {
+      final source = [for (var i = 0; i < 9; i++) i];
+      final cubit = paged(
+        (offset) async => source.skip(offset).take(3).toList(),
+      );
+      await cubit.load();
+      for (final id in [0, 1]) {
+        source.remove(id);
+        cubit.remove(id);
+      }
+      await cubit.loadMore();
+      expect(cubit.state.items, [2, 3, 4, 5]);
+    });
+
+    test('nor when that happens while the next page is loading', () async {
+      final source = [for (var i = 0; i < 9; i++) i];
+      final gate = Completer<void>();
+      final cubit = paged((offset) async {
+        final page = source.skip(offset).take(3).toList();
+        if (offset == 3) await gate.future;
+        return page;
+      });
+      await cubit.load();
+      final more = cubit.loadMore();
+      source.remove(0);
+      cubit.remove(0);
+      gate.complete();
+      await more;
+      await cubit.loadMore();
+      expect(cubit.state.items, [1, 2, 3, 4, 5, 6, 7, 8]);
+    });
+
     test('a short page is not the last', () async {
       final cubit = paged((offset) async => offset == 0 ? [1] : [2]);
       await cubit.load();
