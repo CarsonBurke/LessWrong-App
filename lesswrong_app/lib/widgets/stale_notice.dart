@@ -10,6 +10,7 @@ class StaleNotice extends StatelessWidget {
   const StaleNotice({
     required this.error,
     required this.onRetry,
+    this.onReconnect,
     this.cachedAt,
     super.key,
   });
@@ -18,13 +19,16 @@ class StaleNotice extends StatelessWidget {
   final DateTime? cachedAt;
   final VoidCallback onRetry;
 
+  /// What to do by itself once the connection is back, if not [onRetry].
+  final VoidCallback? onReconnect;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cachedAt = this.cachedAt;
     return RetryWhenOnline(
       error: error,
-      onRetry: onRetry,
+      onRetry: onReconnect ?? onRetry,
       child: Material(
         color: theme.colorScheme.surfaceContainerHigh,
         child: InkWell(

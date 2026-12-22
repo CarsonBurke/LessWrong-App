@@ -154,6 +154,9 @@ class PagedCubit<T> extends Cubit<PagedState<T>> {
   /// How many items were dropped by [remove].
   int _removed = 0;
 
+  /// Whether there is more here than the first page.
+  bool _hasGrown = false;
+
   Completer<void>? _load;
 
   /// Loads or reloads from the top, keeping the current items until new ones
@@ -185,6 +188,7 @@ class PagedCubit<T> extends Cubit<PagedState<T>> {
         if (hadItems && !isDifferent && !snapshot.isFresh) return;
         final page = snapshot.data;
         _next = page.next;
+        _hasGrown = false;
         emit(
           PagedState(
             items: _distinct(const [], page.items),
@@ -212,6 +216,15 @@ class PagedCubit<T> extends Cubit<PagedState<T>> {
     return done.future;
   }
 
+  /// Picks up again after a failure, once there is reason to think that it is
+  /// over. Unlike [load] this leaves a long list as it is, since the reader may
+  /// be far down in it.
+  Future<void> resume() async {
+    if (isClosed) return;
+    if (!_hasGrown) return load();
+    emit(state.copyWith(error: () => null, moreError: () => null));
+  }
+
   Future<void> loadMore() async {
     final next = _next;
     if (next == null ||
@@ -228,6 +241,7 @@ class PagedCubit<T> extends Cubit<PagedState<T>> {
       if (isClosed || load != _load) return;
       final items = _distinct(state.items, page.items);
       _next = _movedUp(page.next, by: _removed - removedBefore);
+      _hasGrown = true;
       emit(
         state.copyWith(
           items: items,

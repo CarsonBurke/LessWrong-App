@@ -8,6 +8,7 @@ import 'package:lesswrong_app/widgets/loading_footer.dart';
 import 'package:lesswrong_app/widgets/readable_width.dart';
 import 'package:lesswrong_app/widgets/refresh_view.dart';
 import 'package:lesswrong_app/widgets/skeleton.dart';
+import 'package:lesswrong_app/widgets/sliver_steady_box.dart';
 import 'package:lesswrong_app/widgets/stale_notice.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -153,14 +154,16 @@ class PagedSliver<T> extends StatelessWidget {
 
         return SliverMainAxisGroup(
           slivers: [
-            if (error != null)
-              SliverToBoxAdapter(
-                child: StaleNotice(
-                  error: error,
-                  cachedAt: state.cachedAt,
-                  onRetry: cubit.load,
-                ),
-              ),
+            SliverSteadyBox(
+              child: error == null
+                  ? null
+                  : StaleNotice(
+                      error: error,
+                      cachedAt: state.cachedAt,
+                      onRetry: cubit.load,
+                      onReconnect: cubit.resume,
+                    ),
+            ),
             SliverList.builder(
               itemCount: items.length + 1,
               itemBuilder: (context, index) {

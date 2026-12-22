@@ -142,6 +142,33 @@ void main() {
       expect(cubit.state.moreError, isNull);
     });
 
+    test('a long list stays when the connection returns', () async {
+      var isOnline = true;
+      final cubit = paged((offset) async {
+        if (!isOnline) throw const NetworkException('offline');
+        return [offset, offset + 1, offset + 2];
+      });
+      await cubit.load();
+      isOnline = false;
+      await cubit.load();
+      expect(cubit.state.error, isA<NetworkException>());
+      isOnline = true;
+      await cubit.resume();
+      expect(cubit.state.error, isNull);
+      expect(cubit.state.items, [0, 1, 2]);
+
+      await cubit.loadMore();
+      isOnline = false;
+      await cubit.load();
+      expect(cubit.state.error, isA<NetworkException>());
+      isOnline = true;
+      await cubit.resume();
+      expect(cubit.state.error, isNull);
+      expect(cubit.state.items, [0, 1, 2, 3, 4, 5]);
+      await cubit.loadMore();
+      expect(cubit.state.items, [0, 1, 2, 3, 4, 5, 6, 7, 8]);
+    });
+
     test('ends where nothing new comes', () async {
       final cubit = paged((_) async => [1, 2, 3]);
       await cubit.load();
