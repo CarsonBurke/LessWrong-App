@@ -37,6 +37,7 @@ class ContentImage extends StatelessWidget {
                   url: image.url,
                   aspectRatio: image.aspectRatio,
                   semanticLabel: image.alt,
+                  isForWhitePage: true,
                 ),
               ),
             ),
@@ -86,6 +87,7 @@ class ContentNetworkImage extends StatelessWidget {
     this.aspectRatio,
     this.semanticLabel = '',
     this.fit = BoxFit.contain,
+    this.isForWhitePage = false,
     super.key,
   });
 
@@ -94,6 +96,13 @@ class ContentNetworkImage extends StatelessWidget {
   final String semanticLabel;
   final BoxFit fit;
 
+  /// Whether transparent parts are likely to need white behind them, as in
+  /// diagrams with black lines.
+  final bool isForWhitePage;
+
+  static bool isSvg(String url) =>
+      Uri.tryParse(url)?.path.toLowerCase().endsWith('.svg') ?? false;
+
   /// Shapes learned from images already shown, so that scrolling back does not
   /// make the page jump.
   static final Map<String, double> _knownRatios = {};
@@ -101,7 +110,7 @@ class ContentNetworkImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    if (Uri.tryParse(url)?.path.toLowerCase().endsWith('.svg') ?? false) {
+    if (isSvg(url)) {
       return ColoredBox(
         // Most diagrams assume a white page.
         color: Colors.white,
@@ -136,6 +145,12 @@ class ContentNetworkImage extends StatelessWidget {
               return Image(
                 image: provider,
                 fit: fit,
+                color:
+                    isForWhitePage &&
+                        Theme.of(context).brightness == Brightness.dark
+                    ? Colors.white
+                    : null,
+                colorBlendMode: BlendMode.dstOver,
                 semanticLabel: semanticLabel.isEmpty ? null : semanticLabel,
                 excludeFromSemantics: semanticLabel.isEmpty,
               );
