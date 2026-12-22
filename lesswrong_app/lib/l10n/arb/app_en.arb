@@ -686,6 +686,8 @@
   "notifyDevice": "Notify me on this device",
   "notifyDeviceHint": "Checks about every half hour while the app is closed.",
   "notifyAbout": "Notify me about",
+  "notifyAppColumn": "App",
+  "notifyEmailColumn": "Email",
   "notifyInApp": "In the app and on the site",
   "notifyReplies": "Replies to my comments",
   "notifyPostComments": "Comments on posts I follow",

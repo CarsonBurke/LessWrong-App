@@ -75,6 +75,7 @@ class NotificationSettingsPage extends StatelessWidget {
               ),
             if (user != null) ...[
               SectionHeader(l10n.notifyAbout),
+              const _ChannelLabels(),
               for (final MapEntry(key: name, value: label) in kinds.entries)
                 _KindTile(
                   label: label,
@@ -95,6 +96,38 @@ class NotificationSettingsPage extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Names the columns of buttons below. Each button says so itself to those
+/// who cannot see them.
+class _ChannelLabels extends StatelessWidget {
+  const _ChannelLabels();
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: Padding(
+      padding: const EdgeInsets.only(right: AppSpacing.sm),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          for (final label in [
+            context.l10n.notifyAppColumn,
+            context.l10n.notifyEmailColumn,
+          ])
+            SizedBox(
+              width: AppSpacing.minTouchTarget,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  style: Theme.of(context).textTheme.labelMedium,
+                ),
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _KindTile extends StatelessWidget {
@@ -122,6 +155,9 @@ class _KindTile extends StatelessWidget {
         children: [
           IconButton(
             tooltip: l10n.notifyInApp,
+            color: channels.isOnSite
+                ? null
+                : Theme.of(context).colorScheme.outline,
             isSelected: channels.isOnSite,
             icon: const Icon(Icons.notifications_off_outlined),
             selectedIcon: const Icon(Icons.notifications_active_rounded),
@@ -130,9 +166,12 @@ class _KindTile extends StatelessWidget {
           ),
           IconButton(
             tooltip: l10n.email,
+            color: channels.isByEmail
+                ? null
+                : Theme.of(context).colorScheme.outline,
             isSelected: channels.isByEmail,
             icon: const Icon(Icons.mail_outline_rounded),
-            selectedIcon: const Icon(Icons.mark_email_read_rounded),
+            selectedIcon: const Icon(Icons.mail_rounded),
             onPressed: () =>
                 onChanged(channels.copyWith(isByEmail: !channels.isByEmail)),
           ),

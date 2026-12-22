@@ -331,6 +331,8 @@
   "notifyDevice": "Avisarme en este dispositivo",
   "notifyDeviceHint": "Comprueba cada media hora aproximadamente con la app cerrada.",
   "notifyAbout": "Avisarme de",
+  "notifyAppColumn": "App",
+  "notifyEmailColumn": "Correo",
   "notifyInApp": "En la app y en el sitio",
   "notifyReplies": "Respuestas a mis comentarios",
   "notifyPostComments": "Comentarios en publicaciones que sigo",
