@@ -170,7 +170,8 @@ abstract final class AppTheme {
           horizontal: AppSpacing.lg,
           vertical: AppSpacing.md,
         ),
-        border: const OutlineInputBorder(
+        // Unlike an outline, this keeps the label of a field inside it.
+        border: const UnderlineInputBorder(
           borderRadius: BorderRadius.all(Radius.circular(AppSpacing.radius)),
           borderSide: BorderSide.none,
         ),

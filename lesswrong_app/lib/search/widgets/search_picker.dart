@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:lesswrong_app/api/api.dart';
 import 'package:lesswrong_app/injection.dart';
+import 'package:lesswrong_app/l10n/l10n.dart';
 import 'package:lesswrong_app/repositories/repositories.dart';
 import 'package:lesswrong_app/theme/theme.dart';
 import 'package:lesswrong_app/widgets/widgets.dart';
@@ -50,6 +51,9 @@ class _SearchPickerState extends State<_SearchPicker> {
   ApiException? _error;
   String _query = '';
 
+  /// What [_hits] are for.
+  String _answered = '';
+
   @override
   void dispose() {
     _timer?.cancel();
@@ -64,7 +68,12 @@ class _SearchPickerState extends State<_SearchPicker> {
 
   Future<void> _search() async {
     final query = _query;
-    if (query.isEmpty) return setState(() => _hits = const []);
+    if (query.isEmpty) {
+      return setState(() {
+        _hits = const [];
+        _answered = '';
+      });
+    }
     try {
       final results = await getIt<SearchRepository>().search(
         query,
@@ -73,6 +82,7 @@ class _SearchPickerState extends State<_SearchPicker> {
       if (!mounted || query != _query) return;
       setState(() {
         _hits = results.hits;
+        _answered = query;
         _error = null;
       });
     } on ApiException catch (error) {
@@ -102,18 +112,24 @@ class _SearchPickerState extends State<_SearchPicker> {
           ),
           if (error != null) StaleNotice(error: error, onRetry: _search),
           Expanded(
-            child: ListView.builder(
-              itemCount: _hits.length,
-              itemBuilder: (context, index) {
-                final hit = _hits[index];
-                return ListTile(
-                  leading: widget.leading(hit),
-                  title: Text(hit.title),
-                  subtitle: Text(widget.detail(hit)),
-                  onTap: () => Navigator.pop(context, hit),
-                );
-              },
-            ),
+            child: _hits.isEmpty && _answered.isNotEmpty
+                ? AppEmptyView(
+                    icon: Icons.search_off_rounded,
+                    title: context.l10n.searchEmptyTitle,
+                    message: context.l10n.searchEmptySubtitle(_answered),
+                  )
+                : ListView.builder(
+                    itemCount: _hits.length,
+                    itemBuilder: (context, index) {
+                      final hit = _hits[index];
+                      return ListTile(
+                        leading: widget.leading(hit),
+                        title: Text(hit.title),
+                        subtitle: Text(widget.detail(hit)),
+                        onTap: () => Navigator.pop(context, hit),
+                      );
+                    },
+                  ),
           ),
         ],
       ),

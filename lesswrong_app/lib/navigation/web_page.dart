@@ -6,6 +6,7 @@ import 'package:lesswrong_app/injection.dart';
 import 'package:lesswrong_app/l10n/l10n.dart';
 import 'package:lesswrong_app/navigation/open_link.dart';
 import 'package:lesswrong_app/navigation/site_links.dart';
+import 'package:lesswrong_app/widgets/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
@@ -24,6 +25,7 @@ class _WebPageState extends State<WebPage> {
   late final WebViewController _controller = WebViewController();
   int _progress = 0;
   String _title = '';
+  ApiException? _failure;
 
   @override
   void initState() {
@@ -48,6 +50,13 @@ class _WebPageState extends State<WebPage> {
         onProgress: (progress) {
           if (mounted) setState(() => _progress = progress);
         },
+        onWebResourceError: (error) {
+          if (mounted && (error.isForMainFrame ?? false)) {
+            setState(
+              () => _failure = NetworkException(error.description),
+            );
+          }
+        },
         onPageFinished: (_) async {
           final title = await _controller.getTitle();
           if (mounted) setState(() => _title = title ?? '');
@@ -63,6 +72,11 @@ class _WebPageState extends State<WebPage> {
       ),
     );
     await _controller.loadRequest(widget.uri);
+  }
+
+  void _retry() {
+    setState(() => _failure = null);
+    unawaited(_controller.reload());
   }
 
   Future<void> _goBack() async {
@@ -107,7 +121,9 @@ class _WebPageState extends State<WebPage> {
               )
             : null,
       ),
-      body: SafeArea(child: WebViewWidget(controller: _controller)),
+      body: _failure != null
+          ? AppErrorView(error: _failure!, onRetry: _retry)
+          : SafeArea(child: WebViewWidget(controller: _controller)),
     ),
   );
 }

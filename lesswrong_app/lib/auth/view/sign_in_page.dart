@@ -30,8 +30,16 @@ class _SignInPageState extends State<SignInPage> {
     super.dispose();
   }
 
+  bool get _isFilled =>
+      _login.text.trim().isNotEmpty && _password.text.isNotEmpty;
+
+  /// What went wrong was about what has now been changed.
+  void _onChanged(String _) {
+    if (_error != null) setState(() => _error = null);
+  }
+
   Future<void> _submit() async {
-    if (_isBusy || _login.text.trim().isEmpty || _password.text.isEmpty) return;
+    if (_isBusy || !_isFilled) return;
     setState(() {
       _isBusy = true;
       _error = null;
@@ -112,6 +120,7 @@ class _SignInPageState extends State<SignInPage> {
                       controller: _login,
                       enabled: !_isBusy,
                       autocorrect: false,
+                      onChanged: _onChanged,
                       keyboardType: TextInputType.emailAddress,
                       textInputAction: TextInputAction.next,
                       autofillHints: const [
@@ -129,6 +138,7 @@ class _SignInPageState extends State<SignInPage> {
                       enableSuggestions: false,
                       textInputAction: TextInputAction.done,
                       autofillHints: const [AutofillHints.password],
+                      onChanged: _onChanged,
                       onSubmitted: (_) => _submit(),
                       decoration: InputDecoration(
                         labelText: l10n.password,
@@ -163,14 +173,17 @@ class _SignInPageState extends State<SignInPage> {
                   ),
                 ),
               const SizedBox(height: AppSpacing.lg),
-              FilledButton(
-                onPressed: _isBusy ? null : _submit,
-                child: _isBusy
-                    ? const SizedBox.square(
-                        dimension: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : Text(l10n.signIn),
+              ListenableBuilder(
+                listenable: Listenable.merge([_login, _password]),
+                builder: (_, _) => FilledButton(
+                  onPressed: _isBusy || !_isFilled ? null : _submit,
+                  child: _isBusy
+                      ? const SizedBox.square(
+                          dimension: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : Text(l10n.signIn),
+                ),
               ),
               TextButton(
                 onPressed: _isBusy ? null : _resetPassword,

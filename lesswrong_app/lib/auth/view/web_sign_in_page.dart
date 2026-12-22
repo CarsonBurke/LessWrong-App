@@ -24,6 +24,7 @@ class _WebSignInPageState extends State<WebSignInPage> {
   late final WebViewController _controller = WebViewController();
   int _progress = 0;
   bool _isAdopting = false;
+  ApiException? _failure;
 
   /// Whose page it is. Signing in with GitHub, say, leaves the site.
   String _host = ApiConfig.baseUri.host;
@@ -52,6 +53,13 @@ class _WebSignInPageState extends State<WebSignInPage> {
           if (mounted) setState(() => _progress = progress);
         },
         onPageFinished: (_) => _checkSession(),
+        onWebResourceError: (error) {
+          if (mounted && (error.isForMainFrame ?? false)) {
+            setState(
+              () => _failure = NetworkException(error.description),
+            );
+          }
+        },
         // The site signs in with a password without loading another page.
         onUrlChange: (change) {
           final host = Uri.tryParse(change.url ?? '')?.host;
@@ -61,6 +69,11 @@ class _WebSignInPageState extends State<WebSignInPage> {
       ),
     );
     await _controller.loadRequest(ApiConfig.baseUri.resolve('/login'));
+  }
+
+  void _retry() {
+    setState(() => _failure = null);
+    unawaited(_controller.reload());
   }
 
   Future<void> _checkSession() async {
@@ -105,6 +118,8 @@ class _WebSignInPageState extends State<WebSignInPage> {
     ),
     body: _isAdopting
         ? const Center(child: BrandedProgressIndicator())
+        : _failure != null
+        ? AppErrorView(error: _failure!, onRetry: _retry)
         : SafeArea(child: WebViewWidget(controller: _controller)),
   );
 }
