@@ -33,6 +33,7 @@ class KarmaCount extends StatelessWidget {
                 ? Icons.arrow_downward_rounded
                 : Icons.arrow_upward_rounded,
             size: 13,
+            applyTextScaling: true,
             color: voted ?? colors.outline,
           ),
           const SizedBox(width: AppSpacing.xxs),

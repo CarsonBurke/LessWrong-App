@@ -63,6 +63,7 @@ class ReaderHeader extends StatelessWidget {
                       Icon(
                         Icons.menu_book_rounded,
                         size: 16,
+                        applyTextScaling: true,
                         color: theme.colorScheme.primary,
                       ),
                       const SizedBox(width: AppSpacing.sm),

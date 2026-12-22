@@ -125,6 +125,7 @@ class _Introduction extends StatelessWidget {
                     Icon(
                       Icons.subdirectory_arrow_left_rounded,
                       size: 16,
+                      applyTextScaling: true,
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                     const SizedBox(width: AppSpacing.xs),

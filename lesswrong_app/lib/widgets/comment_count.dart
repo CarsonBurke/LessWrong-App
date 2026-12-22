@@ -29,6 +29,7 @@ class CommentCount extends StatelessWidget {
           Icon(
             Icons.mode_comment_outlined,
             size: 13,
+            applyTextScaling: true,
             color: hasNew ? colors.primary : colors.outline,
           ),
           const SizedBox(width: AppSpacing.xs),

@@ -80,6 +80,7 @@ class CommentMeta extends StatelessWidget {
               child: Icon(
                 Icons.edit_outlined,
                 size: 11,
+                applyTextScaling: true,
                 color: theme.colorScheme.outline,
               ),
             ),

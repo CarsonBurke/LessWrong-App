@@ -208,6 +208,7 @@ class _Header extends StatelessWidget {
                     Icon(
                       Icons.unfold_more_rounded,
                       size: 16,
+                      applyTextScaling: true,
                       color: theme.colorScheme.outline,
                     ),
                   ],

@@ -300,6 +300,7 @@ class PostMeta extends StatelessWidget {
             child: Icon(
               Icons.download_done_rounded,
               size: 14,
+              applyTextScaling: true,
               color: theme.colorScheme.primary,
               semanticLabel: l10n.savedForOffline,
             ),

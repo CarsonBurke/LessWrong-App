@@ -73,6 +73,7 @@ class _Remark extends StatelessWidget {
                         Icon(
                           Icons.reply_rounded,
                           size: 13,
+                          applyTextScaling: true,
                           color: colors.outline,
                         ),
                         const SizedBox(width: AppSpacing.xs),
