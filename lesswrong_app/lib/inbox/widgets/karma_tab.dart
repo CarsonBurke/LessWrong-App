@@ -111,17 +111,37 @@ class _KarmaTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final about = change.about;
     final location = change.location;
+    final isLoss = change.change < 0;
+    final color = isLoss ? theme.colorScheme.error : theme.colorScheme.primary;
     return ListTile(
       leading: SizedBox(
-        width: 40,
-        child: Text(
-          _signed(change.change),
-          textAlign: TextAlign.end,
-          style: theme.textTheme.titleMedium?.copyWith(
-            color: change.change < 0
-                ? theme.colorScheme.error
-                : theme.colorScheme.primary,
+        width: 48,
+        child: Semantics(
+          label: _signed(change.change),
+          excludeSemantics: true,
+          child: Row(
+            children: [
+              Icon(
+                isLoss
+                    ? Icons.arrow_downward_rounded
+                    : Icons.arrow_upward_rounded,
+                size: 16,
+                color: color,
+              ),
+              const SizedBox(width: AppSpacing.xxs),
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    '${change.change.abs()}',
+                    style: theme.textTheme.titleMedium?.copyWith(color: color),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -131,11 +151,19 @@ class _KarmaTile extends StatelessWidget {
         overflow: TextOverflow.ellipsis,
         style: theme.textTheme.bodyMedium,
       ),
-      subtitle: change.reactions.isEmpty
+      subtitle: change.reactions.isEmpty && about == null
           ? null
           : Wrap(
               spacing: AppSpacing.xs,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
+                if (about != null)
+                  Text(
+                    context.l10n.karmaOn(about),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall,
+                  ),
                 for (final reaction in change.reactions.toSet())
                   ReactionIcon(ReactionType.of(reaction), size: 16),
               ],

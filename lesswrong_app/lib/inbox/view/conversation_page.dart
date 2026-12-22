@@ -49,6 +49,9 @@ class _ConversationPageState extends State<ConversationPage> {
   /// What is on its way, already gone from the text field.
   String? _outgoing;
 
+  /// Why the last message did not go out.
+  ApiException? _sendError;
+
   /// Everything not known to have arrived. That is what gets kept.
   String get _unsent => [
     ?_outgoing,
@@ -107,7 +110,10 @@ class _ConversationPageState extends State<ConversationPage> {
   Future<void> _send() async {
     final markdown = _text.text.trim();
     if (markdown.isEmpty || _outgoing != null) return;
-    setState(() => _outgoing = markdown);
+    setState(() {
+      _outgoing = markdown;
+      _sendError = null;
+    });
     _text.clear();
     try {
       final message = await _inbox.sendMessage(widget.conversationId, markdown);
@@ -129,9 +135,11 @@ class _ConversationPageState extends State<ConversationPage> {
     } on ApiException catch (error) {
       if (!mounted) return;
       final restored = _unsent;
-      setState(() => _outgoing = null);
+      setState(() {
+        _outgoing = null;
+        _sendError = error;
+      });
       _text.text = restored;
-      context.showFailure(error);
     }
   }
 
@@ -181,6 +189,7 @@ class _ConversationPageState extends State<ConversationPage> {
                 _MessageField(
                   controller: _text,
                   isSending: _outgoing != null,
+                  error: _sendError,
                   onSend: thread == null ? null : _send,
                 ),
               ],
@@ -357,11 +366,16 @@ class _MessageField extends StatelessWidget {
   const _MessageField({
     required this.controller,
     required this.isSending,
+    required this.error,
     required this.onSend,
   });
 
   final TextEditingController controller;
   final bool isSending;
+
+  /// Shown with the text it is about, which a message over the page would
+  /// cover.
+  final ApiException? error;
   final VoidCallback? onSend;
 
   @override
@@ -387,6 +401,8 @@ class _MessageField extends StatelessWidget {
                 textCapitalization: TextCapitalization.sentences,
                 decoration: InputDecoration(
                   hintText: context.l10n.messageHint,
+                  errorText: error?.localizedMessage(context.l10n),
+                  errorMaxLines: 3,
                   isDense: true,
                 ),
               ),

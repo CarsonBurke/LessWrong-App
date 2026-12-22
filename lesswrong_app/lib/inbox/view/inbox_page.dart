@@ -89,7 +89,6 @@ class _InboxState extends State<_Inbox> with SingleTickerProviderStateMixin {
   void initState() {
     super.initState();
     unawaited(_notifications.load());
-    unawaited(_conversations.load());
   }
 
   @override
@@ -101,7 +100,10 @@ class _InboxState extends State<_Inbox> with SingleTickerProviderStateMixin {
     // Clearing the count rebuilds the bar below, which may be building now.
     if (isVisible) {
       scheduleMicrotask(() {
-        if (mounted) _onNotificationsShown();
+        if (!mounted) return;
+        _onNotificationsShown();
+        // One may have been read, answered or begun from elsewhere.
+        unawaited(_conversations.load());
       });
     }
   }
@@ -148,17 +150,10 @@ class _InboxState extends State<_Inbox> with SingleTickerProviderStateMixin {
     _inbox.markNotificationsSeen(widget.userId, newest).ignore();
   }
 
-  Future<void> _openConversation(Conversation conversation) async {
-    await openLocation(context, conversation.location);
-    // It has been read, and may have a new last message.
-    if (mounted) unawaited(_conversations.load());
-  }
-
   Future<void> _startConversation() async {
     final person = await showPeoplePicker(context);
     if (person == null || !mounted) return;
     await openConversationWith(context, person.id);
-    if (mounted) unawaited(_conversations.load());
   }
 
   @override
@@ -238,7 +233,7 @@ class _InboxState extends State<_Inbox> with SingleTickerProviderStateMixin {
                 itemBuilder: (_, conversation) => ConversationTile(
                   conversation,
                   userId: widget.userId,
-                  onTap: () => _openConversation(conversation),
+                  onTap: () => openLocation(context, conversation.location),
                 ),
               ),
             ),

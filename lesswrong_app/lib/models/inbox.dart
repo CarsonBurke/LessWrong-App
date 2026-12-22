@@ -181,6 +181,7 @@ class KarmaChange extends Equatable {
     required this.title,
     required this.change,
     required this.location,
+    this.about,
     this.isComment = false,
     this.reactions = const [],
   });
@@ -195,12 +196,14 @@ class KarmaChange extends Equatable {
         : tagSlug != null
         ? '/w/$tagSlug'
         : null;
+    final excerpt = _excerptOf(json.stringOrNull('description') ?? '');
+    final about =
+        json.stringOrNull('postTitle') ?? json.stringOrNull('tagName');
     return KarmaChange(
-      title:
-          json.stringOrNull('description') ??
-          json.stringOrNull('title') ??
-          json.stringOrNull('postTitle') ??
-          json.string('tagName'),
+      title: excerpt.isNotEmpty
+          ? excerpt
+          : json.stringOrNull('title') ?? about ?? '',
+      about: excerpt.isEmpty ? null : about,
       change: json.integer('scoreChange'),
       location: base == null || !isComment
           ? base
@@ -213,14 +216,33 @@ class KarmaChange extends Equatable {
     );
   }
 
+  /// The site sends the beginning of a comment as the lines of a plain text
+  /// message, with quotations and addresses marked up.
+  static String _excerptOf(String text) => text
+      .replaceAll(RegExp(r'^\s*(?:> ?)+', multiLine: true), '')
+      .replaceAll(RegExp(r'\s*\[(?:https?://|/|#)[^\]\s]*(?:\]|$)'), '')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+
+  /// The title of a post, or how a comment begins.
   final String title;
+
+  /// What a comment is on.
+  final String? about;
   final int change;
   final String? location;
   final bool isComment;
   final List<String> reactions;
 
   @override
-  List<Object?> get props => [title, change, location, isComment, reactions];
+  List<Object?> get props => [
+    title,
+    about,
+    change,
+    location,
+    isComment,
+    reactions,
+  ];
 }
 
 /// A batch of karma movement, as shown by the site's star menu.
