@@ -1,6 +1,6 @@
 name: lesswrong_app
 description: A native LessWrong client for reading, discussing and writing.
-version: 2.0.0+3
+version: 2.1.0+4
 publish_to: none
 
 environment:
