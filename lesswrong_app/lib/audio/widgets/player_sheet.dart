@@ -90,7 +90,10 @@ class _Controls extends StatelessWidget {
         if (sentence != null)
           // Of fixed height, so that the controls stay under the thumb.
           SizedBox(
-            height: MediaQuery.textScalerOf(context).scale(104),
+            height: MediaQuery.textScalerOf(context).heightOf(
+              ContentTheme.of(context).small.body,
+              lines: 4,
+            ),
             child: Align(
               alignment: Alignment.topLeft,
               child: Text(
