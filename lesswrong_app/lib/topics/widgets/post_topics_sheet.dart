@@ -127,7 +127,7 @@ class _PostTopicsState extends State<_PostTopics> {
                         id: topic.id,
                         votes: topic.votes,
                       )
-                    : Text('${topic.votes.score}'),
+                    : KarmaCount(topic.votes),
                 onTap: () {
                   Navigator.pop(context);
                   unawaited(context.push(topic.tag.location));

@@ -13,6 +13,8 @@ import 'package:lesswrong_app/models/models.dart';
 import 'package:lesswrong_app/settings/cubit/settings_cubit.dart';
 import 'package:lesswrong_app/theme/theme.dart';
 import 'package:lesswrong_app/voting/interactions_cubit.dart';
+import 'package:lesswrong_app/voting/widgets/karma_count.dart';
+import 'package:lesswrong_app/widgets/comment_count.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// A post in a list.
@@ -233,20 +235,7 @@ class PostMeta extends StatelessWidget {
     return Row(
       children: [
         if (hasStats) ...[
-          Semantics(
-            label: l10n.postKarma(votes.score),
-            excludeSemantics: true,
-            child: Text(
-              '${votes.score}',
-              style: style.copyWith(
-                fontWeight: FontWeight.w600,
-                fontVariations: const [FontVariation.weight(600)],
-                color: votes.mine.isUp
-                    ? theme.colorScheme.primary
-                    : theme.colorScheme.onSurface,
-              ),
-            ),
-          ),
+          KarmaCount(votes, isProminent: true),
           const SizedBox(width: AppSpacing.sm),
         ],
         Expanded(
@@ -283,23 +272,10 @@ class PostMeta extends StatelessWidget {
           ),
         if (hasStats && post.commentCount > 0) ...[
           const SizedBox(width: AppSpacing.md),
-          Icon(
-            Icons.mode_comment_outlined,
-            size: 13,
-            color: post.hasNewComments
-                ? theme.colorScheme.primary
-                : theme.colorScheme.outline,
-          ),
-          const SizedBox(width: AppSpacing.xs),
-          Semantics(
-            label: l10n.postCommentCount(post.commentCount),
-            excludeSemantics: true,
-            child: Text(
-              '${post.commentCount}',
-              style: post.hasNewComments
-                  ? style.copyWith(color: theme.colorScheme.primary)
-                  : style,
-            ),
+          CommentCount(
+            post.commentCount,
+            semanticsLabel: l10n.postCommentCount(post.commentCount),
+            hasNew: post.hasNewComments,
           ),
         ],
       ],

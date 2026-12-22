@@ -3,6 +3,7 @@ export 'app_empty_view.dart';
 export 'app_error_view.dart';
 export 'branded_progress_indicator.dart';
 export 'choice_bar.dart';
+export 'comment_count.dart';
 export 'initial_avatar.dart';
 export 'kept_alive.dart';
 export 'loading_footer.dart';

@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lesswrong_app/comment/comment_actions.dart';
 import 'package:lesswrong_app/comment/cubit/comment_thread_cubit.dart';
@@ -10,6 +11,7 @@ import 'package:lesswrong_app/models/models.dart';
 import 'package:lesswrong_app/repositories/votes_repository.dart';
 import 'package:lesswrong_app/theme/theme.dart';
 import 'package:lesswrong_app/voting/voting.dart';
+import 'package:lesswrong_app/widgets/comment_count.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// One comment in a thread, indented by a guide line per ancestor. Tapping a
@@ -192,19 +194,22 @@ class _Header extends StatelessWidget {
                     ),
                   ),
                   if (entry.isCollapsed) ...[
-                    Text(
-                      '${entry.comment.votes.score}',
-                      style: theme.textTheme.bodySmall,
+                    KarmaCount(
+                      context.select<InteractionsCubit, Votes>(
+                        (cubit) => cubit.state.votesOf(
+                          entry.comment.id,
+                          entry.comment.votes,
+                        ),
+                      ),
                     ),
                     if (entry.hiddenCount > 0)
                       Padding(
                         padding: const EdgeInsets.only(left: AppSpacing.sm),
-                        child: Text(
-                          '+${entry.hiddenCount}',
+                        child: CommentCount(
+                          entry.hiddenCount,
                           semanticsLabel: l10n.commentRepliesHidden(
                             entry.hiddenCount,
                           ),
-                          style: theme.textTheme.bodySmall,
                         ),
                       ),
                     Icon(
