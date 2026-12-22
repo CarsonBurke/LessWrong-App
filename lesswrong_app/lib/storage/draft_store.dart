@@ -1,0 +1,104 @@
+import 'package:equatable/equatable.dart';
+import 'package:sqflite/sqflite.dart';
+
+/// Identifies what an unfinished piece of writing is for.
+extension type const DraftKey._(String value) {
+  const DraftKey.reply({required String? postId, String? parentId})
+    : this._('reply/$postId/$parentId');
+  const DraftKey.topic(String tagId) : this._('topic/$tagId');
+  const DraftKey.edit(String documentId) : this._('edit/$documentId');
+  const DraftKey.quickTake() : this._('quick-take');
+
+  /// A post being edited, or a new one if [postId] is `null`.
+  const DraftKey.post(String? postId) : this._('post/$postId');
+  const DraftKey.bio(String userSlug) : this._('bio/$userSlug');
+  const DraftKey.message(String conversationId)
+    : this._('message/$conversationId');
+
+  bool get isQuickTake => value == 'quick-take';
+  bool get isPost => value.startsWith('post/');
+  bool get isMessage => value.startsWith('message/');
+
+  /// The page to continue writing on, for drafts that have one of their own.
+  String? get location => switch (value.split('/')) {
+    ['post', 'null'] => '/compose/post',
+    ['post', final id] => '/compose/post?id=$id',
+    ['message', final id] => '/inbox/$id',
+    ['bio', final slug] => '/users/$slug',
+    ['reply', final postId, 'null' || 'answer' || 'review']
+        when postId != 'null' =>
+      '/posts/$postId',
+    ['reply', final postId, final parentId] when postId != 'null' =>
+      '/posts/$postId?commentId=$parentId',
+    ['reply', _, final parentId] => '/comments/$parentId',
+    ['edit', final id] => '/comments/$id',
+    _ => null,
+  };
+}
+
+class LocalDraft extends Equatable {
+  const LocalDraft(this.key, this.text, this.updatedAt);
+
+  final DraftKey key;
+  final String text;
+  final DateTime updatedAt;
+
+  @override
+  List<Object?> get props => [key, text, updatedAt];
+}
+
+/// Keeps text the user has typed but not sent, so nothing is ever lost to a
+/// failed request, a phone call or a closed sheet.
+///
+/// Drafts belong to the account that wrote them. Nobody else sees them, but
+/// they are still there when it signs in again.
+class DraftStore {
+  DraftStore(this._db, {String? account}) : _account = account ?? '';
+
+  final Database _db;
+  final String _account;
+
+  Future<String?> read(DraftKey key) async {
+    final rows = await _db.query(
+      'drafts',
+      columns: ['text'],
+      where: 'account = ? AND key = ?',
+      whereArgs: [_account, key.value],
+    );
+    return rows.firstOrNull?['text'] as String?;
+  }
+
+  /// Saves [text], or discards the draft when it is blank.
+  Future<void> write(DraftKey key, String text) {
+    if (text.trim().isEmpty) return discard(key);
+    return _db.insert('drafts', {
+      'account': _account,
+      'key': key.value,
+      'text': text,
+      'updated_at': DateTime.now().millisecondsSinceEpoch,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  Future<void> discard(DraftKey key) => _db.delete(
+    'drafts',
+    where: 'account = ? AND key = ?',
+    whereArgs: [_account, key.value],
+  );
+
+  Future<List<LocalDraft>> all() async {
+    final rows = await _db.query(
+      'drafts',
+      where: 'account = ?',
+      whereArgs: [_account],
+      orderBy: 'updated_at DESC',
+    );
+    return [
+      for (final row in rows)
+        LocalDraft(
+          DraftKey._(row['key']! as String),
+          row['text']! as String,
+          DateTime.fromMillisecondsSinceEpoch(row['updated_at']! as int),
+        ),
+    ];
+  }
+}
