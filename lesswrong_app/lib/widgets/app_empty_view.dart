@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:lesswrong_app/theme/theme.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Full-page "nothing to show" state.
 class AppEmptyView extends StatelessWidget {

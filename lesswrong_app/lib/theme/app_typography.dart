@@ -1,74 +1,70 @@
-import 'package:flutter/material.dart';
 import 'package:lesswrong_app/theme/app_colors.dart';
+import 'package:material_ui/material_ui.dart';
 
-/// Type scale for the app, built on ET Book — the serif LessWrong itself uses.
+/// Type scale for the interface.
+///
+/// Two families with distinct jobs: Inter for controls and metadata, which
+/// must stay legible when small, and ET Book, the serif LessWrong itself uses,
+/// for anything with a title. Long-form text is styled by `ContentTheme`,
+/// because the reader chooses its font and size.
 abstract final class AppTypography {
-  /// The bundled serif family. Referenced through [TextTheme] rather than
-  /// being hardcoded at call sites.
-  static const fontFamily = 'ETBookRoman';
+  static const interfaceFamily = 'Inter';
+  static const displayFamily = 'ETBook';
+  static const codeFamily = 'JetBrainsMono';
 
-  /// Builds the full [TextTheme] for [brightness].
-  ///
   /// Slot conventions used across the app:
   ///
-  /// * `headlineMedium` — post titles.
-  /// * `titleMedium` — list item titles and section headers.
-  /// * `bodyLarge` — long-form post body.
-  /// * `bodyMedium` — comment body.
+  /// * `headlineMedium` — the title of an open post.
+  /// * `headlineSmall` — page and sheet titles.
+  /// * `titleLarge` — app bar titles.
+  /// * `titleMedium` — list item titles.
+  /// * `titleSmall` — section headers.
+  /// * `bodyMedium` — interface text.
   /// * `bodySmall` — muted metadata (author, karma, counts).
+  /// * `labelLarge` — buttons.
   /// * `labelSmall` — faint metadata (timestamps).
-  static TextTheme textTheme(Brightness brightness) {
-    final isLight = brightness == Brightness.light;
-    final onSurface = isLight
-        ? AppColors.lightOnSurface
-        : AppColors.darkOnSurface;
-    final body = isLight ? AppColors.lightBody : AppColors.darkBody;
-    final muted = isLight ? AppColors.lightMuted : AppColors.darkMuted;
-    final faint = isLight ? AppColors.lightFaint : AppColors.darkFaint;
-
-    final typography = Typography.material2021();
-    final base = typography.englishLike
-        .merge(isLight ? typography.black : typography.white)
-        .apply(
-          fontFamily: fontFamily,
-          bodyColor: body,
-          displayColor: onSurface,
+  static TextTheme textTheme(AppPalette palette) {
+    TextStyle display(double size, double height, [FontWeight? weight]) =>
+        TextStyle(
+          fontFamily: displayFamily,
+          fontSize: size,
+          height: height,
+          fontWeight: weight ?? FontWeight.w600,
+          color: palette.text,
+          leadingDistribution: TextLeadingDistribution.even,
         );
+    TextStyle text(
+      double size,
+      double height, {
+      FontWeight weight = FontWeight.w400,
+      Color? color,
+    }) => TextStyle(
+      fontFamily: interfaceFamily,
+      fontSize: size,
+      height: height,
+      fontWeight: weight,
+      // Inter is a variable font; the axis has to be driven explicitly.
+      fontVariations: [FontVariation.weight(weight.value.toDouble())],
+      color: color ?? palette.text,
+      leadingDistribution: TextLeadingDistribution.even,
+    );
 
-    return base.copyWith(
-      headlineMedium: base.headlineMedium?.copyWith(
-        fontSize: 28,
-        height: 1.25,
-        fontWeight: FontWeight.bold,
-        color: onSurface,
-      ),
-      headlineSmall: base.headlineSmall?.copyWith(
-        fontSize: 22,
-        fontWeight: FontWeight.bold,
-        color: onSurface,
-      ),
-      titleLarge: base.titleLarge?.copyWith(
-        fontSize: 20,
-        fontWeight: FontWeight.bold,
-        color: onSurface,
-      ),
-      titleMedium: base.titleMedium?.copyWith(
-        fontSize: 17,
-        height: 1.3,
-        fontWeight: FontWeight.w500,
-        color: onSurface,
-      ),
-      titleSmall: base.titleSmall?.copyWith(
-        fontSize: 14,
-        fontWeight: FontWeight.bold,
-        color: onSurface,
-      ),
-      bodyLarge: base.bodyLarge?.copyWith(fontSize: 17, height: 1.7),
-      bodyMedium: base.bodyMedium?.copyWith(fontSize: 15, height: 1.5),
-      bodySmall: base.bodySmall?.copyWith(fontSize: 13, color: muted),
-      labelLarge: base.labelLarge?.copyWith(fontSize: 15, color: onSurface),
-      labelMedium: base.labelMedium?.copyWith(fontSize: 13, color: muted),
-      labelSmall: base.labelSmall?.copyWith(fontSize: 12, color: faint),
+    return TextTheme(
+      displayLarge: display(48, 1.1),
+      displayMedium: display(40, 1.12),
+      displaySmall: display(34, 1.15),
+      headlineLarge: display(32, 1.18),
+      headlineMedium: display(29, 1.2),
+      headlineSmall: display(23, 1.25),
+      titleLarge: display(21, 1.25),
+      titleMedium: display(18.5, 1.28),
+      titleSmall: text(13, 1.35, weight: FontWeight.w600),
+      bodyLarge: text(16, 1.5),
+      bodyMedium: text(14.5, 1.5),
+      bodySmall: text(12.5, 1.4, color: palette.muted),
+      labelLarge: text(14.5, 1.3, weight: FontWeight.w600),
+      labelMedium: text(12.5, 1.3, weight: FontWeight.w500),
+      labelSmall: text(11.5, 1.3, color: palette.faint),
     );
   }
 }

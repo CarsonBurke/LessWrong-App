@@ -1,67 +1,63 @@
-import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:lesswrong_app/api/api.dart';
 import 'package:lesswrong_app/l10n/l10n.dart';
-import 'package:lesswrong_app/post/repository/post_repository_exception.dart';
-import 'package:lesswrong_app/theme/theme.dart';
+import 'package:lesswrong_app/widgets/app_empty_view.dart';
+import 'package:material_ui/material_ui.dart';
 
-/// Full-page error state with an optional retry action.
+/// Full-page error state with whatever can be done about it.
 ///
-/// Takes the typed [PostRepositoryException] rather than a message so that
-/// every call site phrases the same failure the same way.
+/// Takes the typed [ApiException] rather than a message so that every call
+/// site phrases the same failure the same way.
 class AppErrorView extends StatelessWidget {
   const AppErrorView({required this.error, this.onRetry, super.key});
 
-  final PostRepositoryException error;
+  final ApiException error;
   final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final l10n = context.l10n;
-
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppSpacing.xl),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.cloud_off_outlined,
-              size: 40,
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            Text(
-              l10n.errorTitle,
-              style: theme.textTheme.titleMedium,
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              error.localizedMessage(l10n),
-              style: theme.textTheme.bodySmall,
-              textAlign: TextAlign.center,
-            ),
-            if (onRetry != null) ...[
-              const SizedBox(height: AppSpacing.xl),
-              OutlinedButton.icon(
-                onPressed: onRetry,
-                icon: const Icon(Icons.refresh, size: 18),
-                label: Text(l10n.retry),
-              ),
-            ],
-          ],
-        ),
-      ),
+    final isSignInNeeded = error is NotSignedInException;
+    return AppEmptyView(
+      icon: switch (error) {
+        NetworkException() => Icons.cloud_off_outlined,
+        NotSignedInException() => Icons.lock_outline_rounded,
+        NotFoundException() => Icons.search_off_rounded,
+        _ => Icons.error_outline_rounded,
+      },
+      title: switch (error) {
+        NetworkException() => l10n.errorOfflineTitle,
+        NotSignedInException() => l10n.signInNeeded,
+        NotFoundException() => l10n.errorNotFoundTitle,
+        _ => l10n.errorTitle,
+      },
+      message: isSignInNeeded ? null : error.localizedMessage(l10n),
+      action: isSignInNeeded
+          ? FilledButton(
+              onPressed: () => context.push('/sign-in'),
+              child: Text(l10n.signIn),
+            )
+          : error.isRetryable && onRetry != null
+          ? OutlinedButton.icon(
+              onPressed: onRetry,
+              icon: const Icon(Icons.refresh, size: 18),
+              label: Text(l10n.retry),
+            )
+          : null,
     );
   }
 }
 
-/// Maps repository failures onto text a reader can act on.
-extension PostRepositoryExceptionX on PostRepositoryException {
+/// Maps API failures onto text a reader can act on.
+extension LocalizedApiException on ApiException {
   String localizedMessage(AppLocalizations l10n) => switch (this) {
     NetworkException() => l10n.errorNetwork,
     ServerException() => l10n.errorServer,
-    BlockedException() => l10n.errorServer,
+    ThrottledException() => l10n.errorThrottled,
+    // Written by the site for its users, and more specific than we could be.
+    RequestRejectedException(:final message) => message,
+    NotSignedInException() => l10n.signInNeeded,
+    NotFoundException() => l10n.errorNotFound,
     MalformedResponseException() => l10n.errorUnknown,
   };
 }

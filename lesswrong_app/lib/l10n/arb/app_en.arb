@@ -1,327 +1,937 @@
 {
-    "@@locale": "en",
-
-    "appTitle": "LessWrong",
-    "@appTitle": {
-        "description": "Application name, shown in the OS task switcher"
-    },
-
-    "postsTabEnriched": "Enriched",
-    "@postsTabEnriched": {
-        "description": "Tab showing the default, personalised frontpage feed"
-    },
-    "postsTabLatest": "Latest",
-    "@postsTabLatest": {
-        "description": "Tab showing the most recently published posts"
-    },
-    "postsTabCurated": "Curated",
-    "@postsTabCurated": {
-        "description": "Tab showing posts curated by the LessWrong team"
-    },
-    "postsTabTop": "Top",
-    "@postsTabTop": {
-        "description": "Tab showing the highest karma posts"
-    },
-
-    "searchTooltip": "Search",
-    "@searchTooltip": {
-        "description": "Tooltip for the search button in the app bar"
-    },
-    "searchHint": "Search LessWrong…",
-    "@searchHint": {
-        "description": "Placeholder text inside the search field"
-    },
-    "searchPrompt": "Search for posts by title or content",
-    "@searchPrompt": {
-        "description": "Guidance shown before the user types a search query"
-    },
-    "searchFor": "Search for “{query}”",
-    "@searchFor": {
-        "description": "Suggestion row that runs the typed search query",
-        "placeholders": {
-            "query": {
-                "type": "String",
-                "example": "acausal trade"
-            }
-        }
-    },
-    "searchChipLabel": "Search: {query}",
-    "@searchChipLabel": {
-        "description": "Chip in the active filter bar showing the search query",
-        "placeholders": {
-            "query": {
-                "type": "String",
-                "example": "acausal trade"
-            }
-        }
-    },
-    "searchClear": "Clear search",
-    "@searchClear": {
-        "description": "Tooltip for the button that clears the search query"
-    },
-
-    "filterTooltip": "Filter posts",
-    "@filterTooltip": {
-        "description": "Tooltip for the filter button in the app bar"
-    },
-    "filterTitle": "Minimum comments",
-    "@filterTitle": {
-        "description": "Title of the comment count filter bottom sheet"
-    },
-    "filterAnyComments": "Any number of comments",
-    "@filterAnyComments": {
-        "description": "Filter value meaning no comment count restriction"
-    },
-    "filterMinComments": "{count,plural, =1{1+ comment} other{{count}+ comments}}",
-    "@filterMinComments": {
-        "description": "Selected minimum comment count",
-        "placeholders": {
-            "count": {
-                "type": "int",
-                "example": "25"
-            }
-        }
-    },
-    "filterApply": "Apply",
-    "@filterApply": {
-        "description": "Button that applies the chosen filter and closes the sheet"
-    },
-    "filterClear": "Clear comment filter",
-    "@filterClear": {
-        "description": "Tooltip for the button that removes the comment filter"
-    },
-
-    "themeTooltipSystem": "Theme: match system",
-    "@themeTooltipSystem": {
-        "description": "Tooltip when the app follows the system theme"
-    },
-    "themeTooltipLight": "Theme: light",
-    "@themeTooltipLight": {
-        "description": "Tooltip when the app is forced to the light theme"
-    },
-    "themeTooltipDark": "Theme: dark",
-    "@themeTooltipDark": {
-        "description": "Tooltip when the app is forced to the dark theme"
-    },
-
-    "errorTitle": "Something went wrong",
-    "@errorTitle": {
-        "description": "Headline of the generic error state"
-    },
-    "errorNetwork": "Could not reach LessWrong. Check your connection and try again.",
-    "@errorNetwork": {
-        "description": "Message shown when the device cannot reach the server"
-    },
-    "errorServer": "LessWrong returned an unexpected response.",
-    "@errorServer": {
-        "description": "Message shown when the server responds with an error"
-    },
-    "errorUnknown": "An unexpected error occurred.",
-    "@errorUnknown": {
-        "description": "Message shown for errors we cannot classify"
-    },
-    "retry": "Try again",
-    "@retry": {
-        "description": "Button that retries the failed request"
-    },
-
-    "postsEmptyTitle": "Nothing here yet",
-    "@postsEmptyTitle": {
-        "description": "Headline shown when a feed returns no posts"
-    },
-    "postsEmptySubtitle": "This feed did not return any posts.",
-    "@postsEmptySubtitle": {
-        "description": "Body shown when a feed returns no posts"
-    },
-    "postsFilteredEmptyTitle": "No matching posts",
-    "@postsFilteredEmptyTitle": {
-        "description": "Headline shown when filters hide every loaded post"
-    },
-    "postsFilteredEmptySubtitle": "None of the posts loaded so far match your filters.",
-    "@postsFilteredEmptySubtitle": {
-        "description": "Body shown when filters hide every loaded post"
-    },
-    "postsLoadMore": "Load more posts",
-    "@postsLoadMore": {
-        "description": "Button that fetches the next page of posts"
-    },
-    "searchEmptyTitle": "No results",
-    "@searchEmptyTitle": {
-        "description": "Headline shown when a search returns nothing"
-    },
-    "searchEmptySubtitle": "No posts match “{query}”.",
-    "@searchEmptySubtitle": {
-        "description": "Body shown when a search returns nothing",
-        "placeholders": {
-            "query": {
-                "type": "String",
-                "example": "acausal trade"
-            }
-        }
-    },
-
-    "postKarma": "{count} karma",
-    "@postKarma": {
-        "description": "Karma score with its unit",
-        "placeholders": {
-            "count": {
-                "type": "int",
-                "example": "142"
-            }
-        }
-    },
-    "postCommentCount": "{count,plural, =0{no comments} =1{1 comment} other{{count} comments}}",
-    "@postCommentCount": {
-        "description": "Number of comments on a post",
-        "placeholders": {
-            "count": {
-                "type": "int",
-                "example": "24"
-            }
-        }
-    },
-    "postReadingTime": "{minutes} min read",
-    "@postReadingTime": {
-        "description": "Estimated reading time for a post",
-        "placeholders": {
-            "minutes": {
-                "type": "int",
-                "example": "8"
-            }
-        }
-    },
-    "postByAuthor": "by {author}",
-    "@postByAuthor": {
-        "description": "Byline under a post title",
-        "placeholders": {
-            "author": {
-                "type": "String",
-                "example": "Eliezer Yudkowsky"
-            }
-        }
-    },
-    "postStatKarma": "karma",
-    "@postStatKarma": {
-        "description": "Caption under the karma figure in the post header"
-    },
-    "postStatVotes": "votes",
-    "@postStatVotes": {
-        "description": "Caption under the vote count in the post header"
-    },
-    "postStatComments": "comments",
-    "@postStatComments": {
-        "description": "Caption under the comment count in the post header"
-    },
-    "postStatWords": "words",
-    "@postStatWords": {
-        "description": "Caption under the word count in the post header"
-    },
-    "postOpenInBrowser": "Open on LessWrong",
-    "@postOpenInBrowser": {
-        "description": "Action that opens the post in the system browser"
-    },
-    "postOpenFailed": "Could not open the link.",
-    "@postOpenFailed": {
-        "description": "Snack bar shown when a URL cannot be launched"
-    },
-    "postEmptyBody": "This post has no readable content.",
-    "@postEmptyBody": {
-        "description": "Shown when a post's HTML body is empty"
-    },
-
-    "commentsTitle": "Comments",
-    "@commentsTitle": {
-        "description": "Section header above the comment thread"
-    },
-    "commentsEmpty": "No comments yet.",
-    "@commentsEmpty": {
-        "description": "Shown when a post has no comments"
-    },
-    "commentsLoadMore": "Load more comments ({loaded}/{total})",
-    "@commentsLoadMore": {
-        "description": "Button that fetches the next page of comments",
-        "placeholders": {
-            "loaded": {
-                "type": "int",
-                "example": "10"
-            },
-            "total": {
-                "type": "int",
-                "example": "48"
-            }
-        }
-    },
-    "commentCollapse": "Collapse thread",
-    "@commentCollapse": {
-        "description": "Tooltip for the control that hides a comment's replies"
-    },
-    "commentExpand": "Expand thread",
-    "@commentExpand": {
-        "description": "Tooltip for the control that reveals a comment's replies"
-    },
-    "commentRepliesHidden": "{count,plural, =1{1 reply hidden} other{{count} replies hidden}}",
-    "@commentRepliesHidden": {
-        "description": "Label on a collapsed comment showing how many replies are hidden",
-        "placeholders": {
-            "count": {
-                "type": "int",
-                "example": "3"
-            }
-        }
-    },
-
-    "timeAgoJustNow": "just now",
-    "@timeAgoJustNow": {
-        "description": "Relative timestamp for something that just happened"
-    },
-    "timeAgoMinutes": "{count,plural, =1{1 minute ago} other{{count} minutes ago}}",
-    "@timeAgoMinutes": {
-        "description": "Relative timestamp in minutes",
-        "placeholders": {
-            "count": {
-                "type": "int",
-                "example": "5"
-            }
-        }
-    },
-    "timeAgoHours": "{count,plural, =1{1 hour ago} other{{count} hours ago}}",
-    "@timeAgoHours": {
-        "description": "Relative timestamp in hours",
-        "placeholders": {
-            "count": {
-                "type": "int",
-                "example": "5"
-            }
-        }
-    },
-    "timeAgoDays": "{count,plural, =1{1 day ago} other{{count} days ago}}",
-    "@timeAgoDays": {
-        "description": "Relative timestamp in days",
-        "placeholders": {
-            "count": {
-                "type": "int",
-                "example": "5"
-            }
-        }
-    },
-    "timeAgoMonths": "{count,plural, =1{1 month ago} other{{count} months ago}}",
-    "@timeAgoMonths": {
-        "description": "Relative timestamp in months",
-        "placeholders": {
-            "count": {
-                "type": "int",
-                "example": "5"
-            }
-        }
-    },
-    "timeAgoYears": "{count,plural, =1{1 year ago} other{{count} years ago}}",
-    "@timeAgoYears": {
-        "description": "Relative timestamp in years",
-        "placeholders": {
-            "count": {
-                "type": "int",
-                "example": "5"
-            }
-        }
+  "@@locale": "en",
+  "appTitle": "LessWrong",
+  "@appTitle": {
+    "description": "Application name, shown in the OS task switcher"
+  },
+  "postsTabLatest": "Latest",
+  "@postsTabLatest": {
+    "description": "Tab showing the most recently published posts"
+  },
+  "postsTabCurated": "Curated",
+  "@postsTabCurated": {
+    "description": "Tab showing posts curated by the LessWrong team"
+  },
+  "postsTabTop": "Top",
+  "@postsTabTop": {
+    "description": "Tab showing the highest karma posts"
+  },
+  "searchTooltip": "Search",
+  "@searchTooltip": {
+    "description": "Tooltip for the search button in the app bar"
+  },
+  "searchHint": "Search LessWrong…",
+  "@searchHint": {
+    "description": "Placeholder text inside the search field"
+  },
+  "searchPrompt": "Search posts, comments, topics and people",
+  "searchClear": "Clear search",
+  "@searchClear": {
+    "description": "Tooltip for the button that clears the search query"
+  },
+  "errorTitle": "Something went wrong",
+  "@errorTitle": {
+    "description": "Headline of the generic error state"
+  },
+  "errorNetwork": "Could not reach LessWrong. Check your connection and try again.",
+  "@errorNetwork": {
+    "description": "Message shown when the device cannot reach the server"
+  },
+  "errorServer": "LessWrong returned an unexpected response.",
+  "@errorServer": {
+    "description": "Message shown when the server responds with an error"
+  },
+  "errorUnknown": "An unexpected error occurred.",
+  "@errorUnknown": {
+    "description": "Message shown for errors we cannot classify"
+  },
+  "retry": "Try again",
+  "@retry": {
+    "description": "Button that retries the failed request"
+  },
+  "postsEmptyTitle": "Nothing here yet",
+  "@postsEmptyTitle": {
+    "description": "Headline shown when a feed returns no posts"
+  },
+  "searchEmptyTitle": "No results",
+  "@searchEmptyTitle": {
+    "description": "Headline shown when a search returns nothing"
+  },
+  "searchEmptySubtitle": "Nothing matches “{query}”.",
+  "@searchEmptySubtitle": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
     }
+  },
+  "postKarma": "{count} karma",
+  "@postKarma": {
+    "description": "Karma score with its unit",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "142",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "postCommentCount": "{count,plural, =0{no comments} =1{1 comment} other{{count} comments}}",
+  "@postCommentCount": {
+    "description": "Number of comments on a post",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "24",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "postReadingTime": "{minutes} min read",
+  "@postReadingTime": {
+    "description": "Estimated reading time for a post",
+    "placeholders": {
+      "minutes": {
+        "type": "int",
+        "example": "8"
+      }
+    }
+  },
+  "postOpenFailed": "Could not open the link.",
+  "@postOpenFailed": {
+    "description": "Snack bar shown when a URL cannot be launched"
+  },
+  "commentsTitle": "Comments",
+  "@commentsTitle": {
+    "description": "Section header above the comment thread"
+  },
+  "commentCollapse": "Collapse thread",
+  "@commentCollapse": {
+    "description": "Tooltip for the control that hides a comment's replies"
+  },
+  "commentExpand": "Expand thread",
+  "@commentExpand": {
+    "description": "Tooltip for the control that reveals a comment's replies"
+  },
+  "commentRepliesHidden": "{count,plural, =1{1 reply hidden} other{{count} replies hidden}}",
+  "@commentRepliesHidden": {
+    "description": "Label on a collapsed comment showing how many replies are hidden",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "timeAgoJustNow": "just now",
+  "@timeAgoJustNow": {
+    "description": "Relative timestamp for something that just happened"
+  },
+  "timeAgoMinutes": "{count,plural, =1{1 minute ago} other{{count} minutes ago}}",
+  "@timeAgoMinutes": {
+    "description": "Relative timestamp in minutes",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "5"
+      }
+    }
+  },
+  "timeAgoHours": "{count,plural, =1{1 hour ago} other{{count} hours ago}}",
+  "@timeAgoHours": {
+    "description": "Relative timestamp in hours",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "5"
+      }
+    }
+  },
+  "timeAgoDays": "{count,plural, =1{1 day ago} other{{count} days ago}}",
+  "@timeAgoDays": {
+    "description": "Relative timestamp in days",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "5"
+      }
+    }
+  },
+  "timeAgoMonths": "{count,plural, =1{1 month ago} other{{count} months ago}}",
+  "@timeAgoMonths": {
+    "description": "Relative timestamp in months",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "5"
+      }
+    }
+  },
+  "timeAgoYears": "{count,plural, =1{1 year ago} other{{count} years ago}}",
+  "@timeAgoYears": {
+    "description": "Relative timestamp in years",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "5"
+      }
+    }
+  },
+  "footnoteTitle": "Footnote {label}",
+  "@footnoteTitle": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "copy": "Copy",
+  "share": "Share",
+  "spoilerReveal": "Spoiler: tap to reveal",
+  "modelWritten": "Written by an AI model",
+  "playVideo": "Play video",
+  "embedTitle": "Interactive content",
+  "embedLoad": "Load here",
+  "openInBrowser": "Open in browser",
+  "errorOfflineTitle": "You’re offline",
+  "errorNotFoundTitle": "Not found",
+  "errorNotFound": "It may have been removed, or you may not have access to it.",
+  "errorThrottled": "LessWrong is asking us to slow down. Try again in a minute.",
+  "signInNeeded": "You need to be signed in",
+  "signIn": "Sign in",
+  "cancel": "Cancel",
+  "offlineCopy": "Offline. Showing a copy from {when}.",
+  "@offlineCopy": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "seeAll": "See all",
+  "linkCopied": "Link copied",
+  "open": "Open",
+  "copyLink": "Copy link",
+  "copyText": "Copy text",
+  "postCount": "{count, plural, =1{1 post} other{{count} posts}}",
+  "@postCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "voteUp": "Upvote",
+  "voteDown": "Downvote",
+  "voteAgree": "Agree",
+  "voteDisagree": "Disagree",
+  "voteStrongHint": "vote strongly",
+  "voteKarmaTooltip": "{score} karma from {count, plural, =1{1 vote} other{{count} votes}}",
+  "@voteKarmaTooltip": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "score": {
+        "type": "String"
+      }
+    }
+  },
+  "voteAgreementTooltip": "{score} agreement from {count, plural, =1{1 vote} other{{count} votes}}",
+  "@voteAgreementTooltip": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "score": {
+        "type": "String"
+      }
+    }
+  },
+  "reactionAdd": "Add a reaction",
+  "reactionSearch": "Find a reaction",
+  "reactionGroupCommon": "Common",
+  "reactionGroupFeelings": "Feelings",
+  "reactionGroupReasoning": "Reasoning",
+  "reactionGroupDiscussion": "Discussion",
+  "reactionGroupLikelihood": "Likelihood",
+  "reactionSecond": "I think so too",
+  "reactionOppose": "This doesn’t apply",
+  "reactionOpposedBy": "Disputed by {names}",
+  "@reactionOpposedBy": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "quote": "Quote",
+  "react": "React",
+  "reply": "Reply",
+  "more": "More",
+  "edit": "Edit",
+  "delete": "Delete",
+  "save": "Save",
+  "send": "Send",
+  "post": "Post",
+  "write": "Write",
+  "preview": "Preview",
+  "report": "Report",
+  "reportHint": "What is wrong with it?",
+  "reportSent": "Thank you. The moderators will take a look.",
+  "following": "Following",
+  "bookmarkAdd": "Bookmark",
+  "bookmarkRemove": "Remove bookmark",
+  "authorHidden": "Anonymous",
+  "commentNew": "New",
+  "commentByPostAuthor": "Author",
+  "commentByModerator": "Moderator",
+  "commentEdited": "Edited",
+  "commentDeleted": "This comment was deleted.",
+  "commentDeletedBecause": "This comment was deleted: {reason}",
+  "@commentDeletedBecause": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "commentDeleteTitle": "Delete this comment?",
+  "commentRetracted": "Retracted by its author",
+  "commentRetract": "Retract",
+  "commentUnretract": "Undo retraction",
+  "commentPromotedBy": "Highlighted by {name}",
+  "@commentPromotedBy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "composeComment": "New comment",
+  "composeAnswer": "New answer",
+  "composeReplyTo": "Reply to {name}",
+  "@composeReplyTo": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "composeQuickTake": "New quick take",
+  "composeHint": "Markdown works here",
+  "richTextWarning": "This was written in the site’s visual editor. Saving here turns it into Markdown, which may lose some formatting.",
+  "formatBold": "Bold",
+  "formatItalic": "Italic",
+  "formatLink": "Link",
+  "formatList": "Bulleted list",
+  "formatNumberedList": "Numbered list",
+  "formatHeading": "Heading",
+  "formatCode": "Code",
+  "formatMath": "Mathematics",
+  "formatSpoiler": "Spoiler",
+  "timeShortNow": "now",
+  "timeShortMinutes": "{count, plural, other{{count}m}}",
+  "@timeShortMinutes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "timeShortHours": "{count, plural, other{{count}h}}",
+  "@timeShortHours": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "timeShortDays": "{count, plural, other{{count}d}}",
+  "@timeShortDays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "timeShortMonths": "{count, plural, other{{count}mo}}",
+  "@timeShortMonths": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "timeShortYears": "{count, plural, other{{count}y}}",
+  "@timeShortYears": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "draft": "Draft",
+  "question": "Question",
+  "event": "Event",
+  "linkPost": "Link post",
+  "online": "Online",
+  "postMinutes": "{count, plural, other{{count} min}}",
+  "@postMinutes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "markRead": "Mark as read",
+  "markUnread": "Mark as unread",
+  "hidePost": "Hide",
+  "postHidden": "Hidden",
+  "undo": "Undo",
+  "saveOffline": "Save for offline",
+  "savedForOffline": "Saved for offline",
+  "savedRemove": "Remove download",
+  "savedRemoved": "Download removed",
+  "feedForYou": "For you",
+  "feedFrontpage": "Frontpage",
+  "feedTopOf": "Top: {period}",
+  "@feedTopOf": {
+    "placeholders": {
+      "period": {
+        "type": "String"
+      }
+    }
+  },
+  "feedAllRead": "You’ve read everything here",
+  "feedOptions": "Feed options",
+  "periodDay": "Today",
+  "periodWeek": "This week",
+  "periodMonth": "This month",
+  "periodQuarter": "Three months",
+  "periodYear": "This year",
+  "periodAllTime": "All time",
+  "tabHome": "Home",
+  "tabDiscuss": "Discuss",
+  "tabExplore": "Explore",
+  "tabInbox": "Inbox",
+  "tabYou": "You",
+  "readerResumed": "Picked up where you left off",
+  "readerStartOver": "Start over",
+  "readerFind": "Find in post",
+  "readerContents": "Contents",
+  "readerLinkPost": "Read the linked article",
+  "findNext": "Next match",
+  "findPrevious": "Previous match",
+  "appearance": "Appearance",
+  "textSize": "Text size",
+  "lineSpacing": "Line spacing",
+  "justifyText": "Justify text",
+  "themeSystem": "Auto",
+  "themeLight": "Light",
+  "themeSepia": "Sepia",
+  "themeDark": "Dark",
+  "themeBlack": "Black",
+  "sort": "Sort",
+  "sortMagic": "Hot",
+  "sortTop": "Top",
+  "sortNewest": "Newest",
+  "sortOldest": "Oldest",
+  "sortRecentReplies": "Recent replies",
+  "commentsCount": "{count, plural, =0{No comments yet} =1{1 comment} other{{count} comments}}",
+  "@commentsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "answersCount": "{count, plural, =1{1 answer} other{{count} answers}}",
+  "@answersCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "commentsAdd": "Add a comment",
+  "commentsNewCount": "{count, plural, other{{count} new}}",
+  "@commentsNewCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "commentsNextThread": "Next thread",
+  "commentsPreviousThread": "Previous thread",
+  "commentsCollapseAll": "Collapse all",
+  "commentsExpandAll": "Expand all",
+  "commentsLocked": "Comments are closed.",
+  "eventGoing": "{count, plural, =1{1 person} other{{count} people}}",
+  "@eventGoing": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "rsvpYes": "Going",
+  "rsvpMaybe": "Maybe",
+  "rsvpNo": "Can’t go",
+  "moderationGuidelines": "Moderation guidelines",
+  "sequenceNext": "Next in sequence",
+  "sequencePrevious": "Previous",
+  "linkingPosts": "{count, plural, =1{Mentioned in 1 post} other{Mentioned in {count} posts}}",
+  "@linkingPosts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "follow": "Follow",
+  "followPosts": "New posts",
+  "followComments": "New comments",
+  "followQuickTakes": "New quick takes",
+  "followEvents": "New events",
+  "commentReplies": "{count, plural, =1{1 reply} other{{count} replies}}",
+  "@commentReplies": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "readMore": "Read more",
+  "quickTake": "Quick take",
+  "discussQuickTakes": "Quick takes",
+  "discussPopular": "Popular comments",
+  "discussRecent": "Recent discussion",
+  "exploreContinue": "Continue reading",
+  "exploreCollections": "Collections",
+  "exploreSequences": "Sequences",
+  "exploreTopics": "Topics",
+  "exploreBest": "Best of LessWrong",
+  "exploreQuestions": "Questions",
+  "exploreEvents": "Events",
+  "exploreArchive": "By date",
+  "savingPosts": "{count, plural, =0{Everything is already saved} =1{Saving 1 post} other{Saving {count} posts}}",
+  "@savingPosts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "startReading": "Start reading",
+  "keepReading": "Continue reading",
+  "postRead": "Read",
+  "readProgress": "{read} of {total} read",
+  "@readProgress": {
+    "placeholders": {
+      "read": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "searchRecent": "Recent searches",
+  "searchOpenLink": "Open this link",
+  "searchEverything": "Everything",
+  "remove": "Remove",
+  "posts": "Posts",
+  "people": "People",
+  "discussion": "Discussion",
+  "sortRelevance": "Relevance",
+  "topicSubtopics": "Subtopics",
+  "weightOnFrontpage": "On frontpage: {weight}",
+  "@weightOnFrontpage": {
+    "placeholders": {
+      "weight": {
+        "type": "String"
+      }
+    }
+  },
+  "weightExplanation": "How much of this to show on your frontpage.",
+  "weightHidden": "Hidden",
+  "weightReduced": "Less",
+  "weightNormal": "Normal",
+  "weightBoosted": "More",
+  "weightRequired": "Only this",
+  "eventsUpcoming": "Upcoming events",
+  "eventsGroups": "Groups",
+  "eventsFilterHint": "City, country or “online”",
+  "eventsNone": "No upcoming events",
+  "groupInactive": "This group is no longer active.",
+  "archivePickDay": "Pick a day",
+  "archiveOlder": "Previous day",
+  "archiveNewer": "Next day",
+  "inboxSignedOutTitle": "Your inbox",
+  "inboxSignedOutMessage": "Sign in to see replies, messages and what people thought of your writing.",
+  "inboxNotifications": "Notifications",
+  "inboxMessages": "Messages",
+  "inboxKarma": "Karma",
+  "messageNew": "New message",
+  "notificationsEmpty": "No notifications yet",
+  "messagesEmpty": "No messages yet",
+  "unread": "Unread",
+  "karmaNew": "Since last time",
+  "karmaEmpty": "No new votes to report",
+  "messageFindPerson": "Find someone",
+  "messageHint": "Write a message",
+  "message": "Message",
+  "profileEmpty": "Nothing posted yet",
+  "profileJoined": "Joined {date}",
+  "@profileJoined": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "profileBanned": "This account is banned.",
+  "profileWebsite": "Website",
+  "signOut": "Sign out",
+  "signOutTitle": "Sign out?",
+  "signOutMessage": "Posts saved for offline and anything you have not sent yet stay on this device.",
+  "writePost": "Write",
+  "drafts": "Drafts",
+  "bookmarks": "Bookmarks",
+  "saved": "Saved for offline",
+  "history": "History",
+  "settings": "Settings",
+  "youSignedOutTitle": "Join the discussion",
+  "youSignedOutMessage": "Sign in to vote, comment, write, and keep your place across devices.",
+  "bookmarksEmpty": "No bookmarks yet",
+  "bookmarksEmptyHint": "Bookmarks are kept with your account, here and on the site.",
+  "savedEmpty": "Nothing saved",
+  "savedEmptyHint": "Swipe a post to the right to keep it for when there is no connection.",
+  "historyEmpty": "Nothing read yet",
+  "historyClear": "Clear history",
+  "historyClearTitle": "Clear this device’s history?",
+  "historyClearMessage": "It also forgets where you stopped in each post. Your account’s history on the site is not affected.",
+  "historyThisDevice": "This device",
+  "historyAccount": "Your account",
+  "draftDiscardTitle": "Delete this draft?",
+  "draftDeleted": "Draft deleted",
+  "draftsUnsent": "Not sent yet",
+  "draftsPosts": "Drafts on LessWrong",
+  "draftsEmpty": "No drafts",
+  "draftOfPost": "Post",
+  "draftOfComment": "Comment",
+  "textCopied": "Text copied",
+  "signInTitle": "Sign in to LessWrong",
+  "signInName": "Username or email",
+  "password": "Password",
+  "passwordShow": "Show password",
+  "passwordHide": "Hide password",
+  "passwordForgot": "Get a new password",
+  "passwordResetExplanation": "LessWrong will email you a link for choosing a password. It works for accounts made with Google or GitHub too.",
+  "passwordResetSent": "Check your email for a link.",
+  "email": "Email",
+  "signInOnWebsite": "GitHub or a new account",
+  "signInGoogleHint": "Google does not allow signing in from inside apps. If you use Google on the site, get a new password above and sign in with that; Google will keep working on the site.",
+  "writeSignedOutTitle": "Write on LessWrong",
+  "writeSignedOutMessage": "Sign in to write posts and keep drafts.",
+  "postNeedsTitle": "Give the post a title first.",
+  "postTitleHint": "Title",
+  "draftSaved": "Draft saved",
+  "draftSave": "Save draft",
+  "draftRestored": "Changes you had not saved were brought back.",
+  "draftDiscardChanges": "Discard them",
+  "draftKeepChanges": "Keep",
+  "publish": "Publish",
+  "publishFrontpage": "Allow on the frontpage",
+  "publishFrontpageHint": "Moderators may promote it if it suits a general audience.",
+  "wordCount": "{count, plural, =1{1 word} other{{count} words}}",
+  "@wordCount": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "topicFind": "Find a topic",
+  "topicAdd": "Add a topic",
+  "settingsFeed": "Feed",
+  "settingsFeedHint": "Topics, layout and what to skip",
+  "settingsNotificationsHint": "What to tell you about, and how",
+  "settingsAccount": "Account on LessWrong",
+  "settingsAccountHint": "Profile, email, privacy and everything else",
+  "settingsSource": "Source code",
+  "settingsLicences": "Licences",
+  "settingsShowImages": "Show images in lists",
+  "settingsHideRead": "Skip posts already read",
+  "settingsTopics": "Frontpage topics",
+  "settingsTopicsHint": "Tap a topic to see more or less of it.",
+  "personalBlogposts": "Personal blog posts",
+  "densityComfortable": "Comfortable",
+  "densityCompact": "Compact",
+  "cacheClear": "Clear cached pages",
+  "cacheSize": "{size} MB in use. Posts saved for offline are kept.",
+  "@cacheSize": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "cacheCleared": "Cached pages cleared",
+  "notificationsDenied": "Notifications are turned off for this app in the system settings.",
+  "notifyDevice": "Notify me on this device",
+  "notifyDeviceHint": "Checks about every half hour while the app is closed.",
+  "notifyAbout": "Notify me about",
+  "notifyInApp": "In the app and on the site",
+  "notifyReplies": "Replies to my comments",
+  "notifyPostComments": "Comments on posts I follow",
+  "notifyMentions": "Mentions of me",
+  "notifyMessages": "Private messages",
+  "notifyUserPosts": "Posts by people I follow",
+  "notifyUserComments": "Comments by people I follow",
+  "notifyQuickTakes": "Quick takes by people I follow",
+  "notifyTopicPosts": "Posts in topics I follow",
+  "notifySequencePosts": "Posts in sequences I follow",
+  "notifyEvents": "Events near me",
+  "followOwnPosts": "Follow comments on my posts",
+  "followOwnComments": "Follow replies to my comments",
+  "emailCurated": "Email me curated posts",
+  "profileAfKarma": "{count, plural, other{{count} Alignment Forum karma}}",
+  "@profileAfKarma": {
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "listen": "Listen",
+  "listenFromHere": "Listen from here",
+  "listenPause": "Pause",
+  "listenResume": "Resume",
+  "listenStop": "Stop listening",
+  "listenRemaining": "{time} left",
+  "@listenRemaining": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "listenBack": "{seconds, plural, other{Back {seconds} seconds}}",
+  "@listenBack": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "listenForward": "{seconds, plural, other{Forward {seconds} seconds}}",
+  "@listenForward": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "listenNext": "Next post in the sequence",
+  "listenRecording": "Recorded narration",
+  "listenRecordingDescription": "Turn off to use your device's voice, which highlights the text as it reads.",
+  "listenFailed": "There's no sound. Check that a text-to-speech voice is installed in your device's settings.",
+  "listenFollow": "Follow along",
+  "sleepTimer": "Sleep timer",
+  "sleepTimerOff": "Off",
+  "sleepTimerEndOfPost": "End of post",
+  "continueReading": "{percent, plural, other{Continue reading · {percent}%}}",
+  "@continueReading": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "dismiss": "Dismiss",
+  "signInNeededHint": "This page belongs to an account.",
+  "karmaNextUpdate": "Next update: {date}",
+  "@karmaNextUpdate": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "profileEditBio": "Edit bio",
+  "mathMissing": "equation unavailable",
+  "predictionCount": "{count, plural, =1{1 prediction} other{{count} predictions}}",
+  "@predictionCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "predictionSubmit": "Predict",
+  "predictionUpdate": "Update",
+  "predictionWithdraw": "Withdraw",
+  "review": "Review",
+  "reviewWrite": "Write a review",
+  "reviewOf": "Review of {title}",
+  "@reviewOf": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewTitle": "The {year} Review",
+  "@reviewTitle": {
+    "placeholders": {
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewExplore": "{year} Review",
+  "@reviewExplore": {
+    "placeholders": {
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewTabPosts": "Posts",
+  "reviewTabReviews": "Reviews",
+  "reviewPhaseNominations": "Nominations",
+  "reviewPhaseReviews": "Reviews",
+  "reviewPhaseVoting": "Final voting",
+  "reviewPhaseResults": "Counting votes",
+  "reviewPhaseComplete": "Results",
+  "reviewNominationsAbout": "Which posts from {year} were worth it? Two votes put a post forward for review.",
+  "@reviewNominationsAbout": {
+    "placeholders": {
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewReviewsAbout": "A year on, say what held up and what did not. Posts need a review to reach the final vote.",
+  "reviewVotingAbout": "These votes decide which posts from {year} are remembered as the best.",
+  "@reviewVotingAbout": {
+    "placeholders": {
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewResultsAbout": "Voting is over. The results are on their way.",
+  "reviewCompleteAbout": "How the posts from {year} did in the final vote.",
+  "@reviewCompleteAbout": {
+    "placeholders": {
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewUntil": "Until {date}",
+  "@reviewUntil": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewSpent": "{spent} of {budget} points spent",
+  "@reviewSpent": {
+    "placeholders": {
+      "spent": {
+        "type": "String"
+      },
+      "budget": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewOverspent": "You have spent more than {budget} points, so each vote counts for less.",
+  "@reviewOverspent": {
+    "placeholders": {
+      "budget": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewCount": "{count, plural, =0{No reviews yet} =1{1 review} other{{count} reviews}}",
+  "@reviewCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reviewScore": "{score} points",
+  "@reviewScore": {
+    "placeholders": {
+      "score": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewQuestion": "Looking back, how much did this post matter?",
+  "reviewVoteVeryHarmful": "Highly misleading, harmful or unimportant",
+  "reviewVoteHarmful": "Very misleading or unimportant",
+  "reviewVoteBad": "Somewhat misleading or unimportant",
+  "reviewVoteNeutral": "No strong opinion",
+  "reviewVoteGood": "Good",
+  "reviewVoteImportant": "Quite important",
+  "reviewVoteVeryImportant": "Extremely important",
+  "reviewVoteCost": "{count, plural, =0{free} =1{costs 1 point} other{costs {count} points}}",
+  "@reviewVoteCost": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reviewVoteOf": "Vote {points}",
+  "@reviewVoteOf": {
+    "placeholders": {
+      "points": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewSortNeedsReview": "Needs a review",
+  "reviewSortNeedsVote": "Needs your vote",
+  "reviewSortScore": "Points",
+  "reviewSortYourVote": "Your vote",
+  "reviewSortReviews": "Most reviewed",
+  "reviewFilterRead": "Read",
+  "reviewFilterUnvoted": "Not voted on",
+  "reviewNoMatches": "No posts match",
+  "reviewSeeAll": "See all posts under review",
+  "reviewPrompt": "What did it add? What did you do differently because of it? Is it true, and how can you tell? What should come next?",
+  "followInFeed": "In your Following feed",
+  "followReplies": "New replies",
+  "subscriptionsHint": "Everything you follow, in one place",
+  "subscriptionsEmpty": "You follow nothing yet",
+  "subscriptionsEmptyMessage": "Follow people, topics, posts and sequences, and they will be listed here.",
+  "subscriptionsThisPost": "This post",
+  "subscriptionsThisComment": "This comment",
+  "subscriptionGone": "No longer available",
+  "subscriptionOff": "No longer following",
+  "subscriptionChange": "Change notifications",
+  "followingEmpty": "Nothing new from people you follow",
+  "followingEmptyMessage": "Follow somebody from their profile, and what they write will show up here.",
+  "topicsJudge": "Do these fit?",
+  "topicsJudgeHint": "Vote on how well each topic fits. One that is voted down to zero goes away.",
+  "wikiMainLens": "Main",
+  "formatImage": "Image",
+  "imagePickFailed": "Could not open your pictures.",
+  "imageTooLarge": "That picture is larger than 10 MB.",
+  "imageUploading": "Uploading image",
+  "imageUnsupported": "That kind of picture can't be uploaded."
 }

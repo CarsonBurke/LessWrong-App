@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:lesswrong_app/theme/theme.dart';
 import 'package:lesswrong_app/widgets/branded_progress_indicator.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Compact progress indicator shown at the tail of a paging list.
 class LoadingFooter extends StatelessWidget {

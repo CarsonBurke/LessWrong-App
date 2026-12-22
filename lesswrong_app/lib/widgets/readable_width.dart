@@ -1,5 +1,7 @@
-import 'package:flutter/material.dart';
+import 'dart:math' as math;
+
 import 'package:lesswrong_app/theme/theme.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Caps [child] at a comfortable measure for long-form reading and centres it.
 ///
@@ -21,4 +23,24 @@ class ReadableWidth extends StatelessWidget {
       ),
     );
   }
+}
+
+/// [ReadableWidth] for slivers.
+class SliverReadableWidth extends StatelessWidget {
+  const SliverReadableWidth({required this.sliver, super.key});
+
+  final Widget sliver;
+
+  @override
+  Widget build(BuildContext context) => SliverLayoutBuilder(
+    builder: (context, constraints) => SliverPadding(
+      padding: EdgeInsets.symmetric(
+        horizontal: math.max(
+          0,
+          (constraints.crossAxisExtent - AppSpacing.readableWidth) / 2,
+        ),
+      ),
+      sliver: sliver,
+    ),
+  );
 }

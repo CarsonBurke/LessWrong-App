@@ -1,8 +1,7 @@
-import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
 import 'package:lesswrong_app/theme/theme.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A LessWrong compass rose whose accent colour rises to fill it.
 ///
@@ -37,14 +36,14 @@ class _BrandedProgressIndicatorState extends State<BrandedProgressIndicator>
   @override
   void initState() {
     super.initState();
-    if (widget.progress == null) unawaited(_controller.repeat(reverse: true));
+    if (widget.progress == null) _controller.repeat(reverse: true);
   }
 
   @override
   void didUpdateWidget(BrandedProgressIndicator oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.progress == null && oldWidget.progress != null) {
-      unawaited(_controller.repeat(reverse: true));
+      _controller.repeat(reverse: true);
     } else if (widget.progress != null && oldWidget.progress == null) {
       _controller.stop();
     }
@@ -64,8 +63,8 @@ class _BrandedProgressIndicatorState extends State<BrandedProgressIndicator>
       dark: onSurface.withValues(alpha: 0.28),
     );
     final fill = CompassMarkPainter(
-      light: AppColors.accent,
-      dark: Color.lerp(AppColors.accent, Colors.black, 0.35)!,
+      light: AppPalette.brand,
+      dark: Color.lerp(AppPalette.brand, Colors.black, 0.35)!,
     );
 
     return RepaintBoundary(
@@ -165,4 +164,22 @@ class _RisingFillClipper extends CustomClipper<Rect> {
   @override
   bool shouldReclip(covariant _RisingFillClipper oldClipper) =>
       progress != oldClipper.progress;
+}
+
+/// The compass, standing still.
+class CompassMark extends StatelessWidget {
+  const CompassMark({this.size = 24, super.key});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: CustomPaint(
+      size: Size.square(size),
+      painter: CompassMarkPainter(
+        light: AppPalette.brand,
+        dark: Color.lerp(AppPalette.brand, Colors.black, 0.35)!,
+      ),
+    ),
+  );
 }

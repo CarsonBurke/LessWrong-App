@@ -27,4 +27,17 @@ extension RelativeTime on AppLocalizations {
     }
     return timeAgoYears(difference.inDays ~/ 365);
   }
+
+  /// [timeAgo] for tight spaces, e.g. `3d`.
+  String timeAgoShort(DateTime date, {DateTime? now}) {
+    final difference = (now ?? DateTime.now()).difference(date);
+    return switch (difference) {
+      Duration(inMinutes: < 1) => timeShortNow,
+      Duration(inHours: < 1) => timeShortMinutes(difference.inMinutes),
+      Duration(inDays: < 1) => timeShortHours(difference.inHours),
+      Duration(inDays: < 30) => timeShortDays(difference.inDays),
+      Duration(inDays: < 365) => timeShortMonths(difference.inDays ~/ 30),
+      _ => timeShortYears(difference.inDays ~/ 365),
+    };
+  }
 }

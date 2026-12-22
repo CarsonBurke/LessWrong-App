@@ -1,9 +1,7 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lesswrong_app/theme/theme.dart';
 import 'package:lesswrong_app/widgets/widgets.dart';
-
-import '../helpers/helpers.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   Iterable<CompassMarkPainter> painters(WidgetTester tester) => tester
@@ -27,10 +25,19 @@ void main() {
       .map((transform) => transform.transform.storage.first)
       .firstWhere((scale) => scale < 1.2);
 
+  Future<void> pump(
+    WidgetTester tester, {
+    double? progress,
+    AppPalette palette = AppPalette.light,
+  }) => tester.pumpWidget(
+    MaterialApp(
+      theme: AppTheme.build(palette),
+      home: Center(child: BrandedProgressIndicator(progress: progress)),
+    ),
+  );
+
   testWidgets('draws a vector compass that fills and pulses', (tester) async {
-    await tester.pumpApp(
-      const Scaffold(body: Center(child: BrandedProgressIndicator())),
-    );
+    await pump(tester);
 
     expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(
@@ -43,7 +50,7 @@ void main() {
     expect(painters(tester), hasLength(2));
     expect(
       painters(tester).map((painter) => painter.light),
-      contains(AppColors.accent),
+      contains(AppPalette.brand),
     );
 
     final initialClip = fillClip(tester);
@@ -57,11 +64,7 @@ void main() {
   testWidgets('pins the fill to an explicit progress without pulsing', (
     tester,
   ) async {
-    await tester.pumpApp(
-      const Scaffold(
-        body: Center(child: BrandedProgressIndicator(progress: 0.5)),
-      ),
-    );
+    await pump(tester, progress: 0.5);
 
     final initialClip = fillClip(tester);
     expect(initialClip.height, moreOrLessEquals(26));
@@ -73,16 +76,19 @@ void main() {
   });
 
   testWidgets('keeps the mark visible in dark mode', (tester) async {
-    await tester.pumpApp(
-      const Scaffold(body: Center(child: BrandedProgressIndicator())),
-      themeMode: ThemeMode.dark,
-    );
+    await pump(tester, palette: AppPalette.dark);
 
     final darkModePainters = painters(tester).toList();
     expect(darkModePainters, hasLength(2));
     expect(
       darkModePainters.map((painter) => painter.light),
-      contains(isA<Color>().having((color) => color.r, 'red', 1.0)),
+      contains(
+        isA<Color>().having(
+          (color) => color.computeLuminance(),
+          'luminance',
+          greaterThan(0.6),
+        ),
+      ),
     );
   });
 }
