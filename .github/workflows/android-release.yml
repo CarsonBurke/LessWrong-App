@@ -29,6 +29,19 @@ jobs:
       - name: Check out release source
         uses: actions/checkout@v6
 
+      # The version comes from pubspec.yaml alone. Its build number has to grow
+      # with every release, or phones refuse the update.
+      - name: Check that the tag matches the version
+        if: github.event_name == 'release'
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          version="$(sed -n 's/^version: *\([^+]*\).*/\1/p' pubspec.yaml)"
+          if [[ "${RELEASE_TAG#v}" != "$version" ]]; then
+            echo "::error::$RELEASE_TAG does not match pubspec.yaml ($version)"
+            exit 1
+          fi
+
       - name: Set up Java
         uses: actions/setup-java@v5
         with:
@@ -84,23 +97,9 @@ jobs:
           ANDROID_KEYSTORE_ALIAS: ${{ secrets.ANDROID_KEYSTORE_ALIAS }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEYSTORE_PRIVATE_KEY_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PRIVATE_KEY_PASSWORD }}
-          RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: |
-          build_args=(
-            apk
-            --release
-            --flavor production
+          flutter build apk --release --flavor production \
             --target lib/main_production.dart
-            --build-number "$GITHUB_RUN_NUMBER"
-          )
-
-          release_version="${RELEASE_TAG#v}"
-          if [[ "$GITHUB_EVENT_NAME" == "release" \
-            && "$release_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
-            build_args+=(--build-name "$release_version")
-          fi
-
-          flutter build "${build_args[@]}"
 
       - name: Prepare release files
         run: |
