@@ -12,6 +12,7 @@ export 'paged_view.dart';
 export 'readable_width.dart';
 export 'refresh_view.dart';
 export 'resource_view.dart';
+export 'retry_when_online.dart';
 export 'scrolled_title.dart';
 export 'section_header.dart';
 export 'skeleton.dart';
