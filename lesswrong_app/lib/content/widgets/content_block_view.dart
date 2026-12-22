@@ -11,6 +11,7 @@ import 'package:lesswrong_app/content/widgets/embed_view.dart';
 import 'package:lesswrong_app/content/widgets/flow_text.dart';
 import 'package:lesswrong_app/content/widgets/intrinsic_width_hint.dart';
 import 'package:lesswrong_app/content/widgets/prediction_view.dart';
+import 'package:lesswrong_app/content/widgets/sideways_scroll.dart';
 import 'package:lesswrong_app/l10n/l10n.dart';
 import 'package:lesswrong_app/theme/theme.dart';
 import 'package:material_ui/material_ui.dart';
@@ -164,36 +165,84 @@ class _Quote extends StatelessWidget {
   }
 }
 
-class _Code extends StatelessWidget {
+/// Long lines wrap, as on the site: what authors put in these blocks is as
+/// often prose as code. Where the alignment matters, wrapping can be turned
+/// off.
+class _Code extends StatefulWidget {
   const _Code(this.code);
 
   final String code;
 
   @override
+  State<_Code> createState() => _CodeState();
+}
+
+class _CodeState extends State<_Code> with AutomaticKeepAliveClientMixin {
+  /// Shorter lines fit on any phone.
+  static const _shortLine = 32;
+
+  bool _isWrapped = true;
+  late final bool _hasLongLines = widget.code
+      .split('\n')
+      .any((line) => line.length > _shortLine);
+
+  @override
+  bool get wantKeepAlive => !_isWrapped;
+
+  @override
   Widget build(BuildContext context) {
+    super.build(context);
     final theme = ContentScope.of(context).theme;
+    final l10n = context.l10n;
+    const padding = EdgeInsets.fromLTRB(
+      AppSpacing.md,
+      0,
+      AppSpacing.md,
+      AppSpacing.md,
+    );
     return DecoratedBox(
       decoration: BoxDecoration(
         color: theme.palette.surfaceMid,
         borderRadius: BorderRadius.circular(AppSpacing.sm),
       ),
-      child: Stack(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.all(AppSpacing.md),
-            child: Text(code, style: theme.code, softWrap: false),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              if (_hasLongLines)
+                IconButton(
+                  iconSize: 16,
+                  visualDensity: VisualDensity.compact,
+                  tooltip: l10n.codeWrap,
+                  isSelected: _isWrapped,
+                  icon: const Icon(Icons.wrap_text_rounded),
+                  onPressed: () {
+                    setState(() => _isWrapped = !_isWrapped);
+                    updateKeepAlive();
+                  },
+                ),
+              IconButton(
+                iconSize: 16,
+                visualDensity: VisualDensity.compact,
+                tooltip: l10n.copy,
+                icon: Icon(Icons.copy_rounded, color: theme.palette.faint),
+                onPressed: () =>
+                    Clipboard.setData(ClipboardData(text: widget.code)),
+              ),
+            ],
           ),
-          Positioned(
-            top: 0,
-            right: 0,
-            child: IconButton(
-              iconSize: 16,
-              tooltip: context.l10n.copy,
-              icon: Icon(Icons.copy_rounded, color: theme.palette.faint),
-              onPressed: () => Clipboard.setData(ClipboardData(text: code)),
+          if (_isWrapped)
+            Padding(
+              padding: padding,
+              child: Text(widget.code, style: theme.code),
+            )
+          else
+            SidewaysScroll(
+              padding: padding,
+              child: Text(widget.code, style: theme.code, softWrap: false),
             ),
-          ),
         ],
       ),
     );
@@ -218,8 +267,7 @@ class _DisplayMath extends StatelessWidget {
     return IntrinsicWidthHint(
       width: 200,
       child: LayoutBuilder(
-        builder: (context, constraints) => SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
+        builder: (context, constraints) => SidewaysScroll(
           child: ConstrainedBox(
             constraints: BoxConstraints(minWidth: constraints.maxWidth),
             child: Center(

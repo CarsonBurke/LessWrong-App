@@ -335,6 +335,9 @@ class _Parser {
         return () => [ButtonBlock(label, link)];
       }
     }
+    if (classes.any((name) => name.startsWith('arb-custom-script-'))) {
+      return () => _parseChoices(element);
+    }
     if (_attribute(element, 'data-iframe-widget-id') case final id?) {
       return () => [
         WidgetBlock(id, title: element.attributes['title']?.trim() ?? ''),
@@ -358,6 +361,50 @@ class _Parser {
     }
     return null;
   }
+
+  /// The question that starts the wiki's guide to Bayes' rule.
+  ///
+  /// Under each answer, the source lists the topics it asks for or rules out.
+  /// The site turns those into a path through the wiki, with the same rules as
+  /// here, and so an answer becomes a link to where its path begins.
+  List<ContentBlock> _parseChoices(dom.Element element) {
+    for (final answer in element.querySelectorAll('li')) {
+      final conditions = [
+        for (final item in answer.querySelectorAll('li'))
+          if (_condition.firstMatch(item.text.trim()) case final match?)
+            (item: item, isWanted: match.group(1)!.isEmpty),
+      ];
+      if (conditions.isEmpty) continue;
+      final wanted = {
+        for (final (:item, :isWanted) in conditions)
+          if (isWanted)
+            for (final link in item.querySelectorAll('a'))
+              ?link.attributes['href']?.split('/').last,
+      };
+      final start = switch ((
+        wanted.contains('bayes-rule-and-its-different-forms'),
+        wanted.contains('bayes-rule-and-its-implications'),
+      )) {
+        (true, true) => '/w/61b',
+        (true, false) => '/w/bayes-rule?lens=high-speed-intro-to-bayes-s-rule',
+        (false, true) => '/w/62f',
+        (false, false) => '/w/62c',
+      };
+      for (final (:item, isWanted: _) in conditions) {
+        item.remove();
+      }
+      for (final list in answer.querySelectorAll('ul')) {
+        if (list.children.isEmpty) list.remove();
+      }
+      final link = dom.Element.tag('a')..attributes['href'] = start;
+      (answer.children.length == 1 ? answer.children[0] : answer)
+        ..reparentChildren(link)
+        ..append(link);
+    }
+    return _parseBlocks(element.nodes);
+  }
+
+  static final _condition = RegExp('^(-?)wants:');
 
   ListBlock _parseList(dom.Element element) {
     final items = <List<ContentBlock>>[];
@@ -655,6 +702,7 @@ class _Parser {
 
     final math = _mathSource(node);
     if (math != null) {
+      if (_isBlankMath(node)) return;
       if (math.isDisplay) {
         out.addBlock(MathBlock(math.tex));
       } else {
@@ -833,6 +881,17 @@ class _Parser {
           element.classes.contains('MJXc-display') ||
           element.querySelector('.MJXc-display') != null,
     );
+  }
+
+  /// A formula that the author left empty, and that shows as nothing.
+  static bool _isBlankMath(dom.Element element) {
+    final label =
+        element.attributes['aria-label'] ??
+        element.querySelector('[aria-label]')?.attributes['aria-label'];
+    return label != null &&
+        label.trim().isEmpty &&
+        element.text.trim().isEmpty &&
+        element.querySelector('mjx-c') == null;
   }
 
   /// TeX that was never rendered, still wrapped in its delimiters.

@@ -50,6 +50,23 @@ void main() {
     expect(match.map(textOf), ['maps aren’t.', 'A Map']);
   });
 
+  test('finds what is in a footnote at its mark', () {
+    final document = ContentParser.parse(
+      '<p>One hare<span class="footnote-reference"><a href="#fnx">[1]</a></span>'
+      ' ran. A hare sat.</p>'
+      '<ol class="footnotes"><li id="fnx"><p>The hare, twice a hare.</p></li>'
+      '</ol>',
+    );
+    final searcher = ContentSearcher(document);
+    final matches = searcher.findAll('hare', HighlightKind.search);
+    expect(matches.map((match) => match.single.start), [4, 8, 17]);
+    expect(
+      searcher.findAll('hare', HighlightKind.term),
+      hasLength(2),
+      reason: 'only a search looks there',
+    );
+  });
+
   test('finds nothing for nothing', () {
     expect(searcher.findAll(' ', HighlightKind.search), isEmpty);
     expect(searcher.findQuote('missing', HighlightKind.reaction), isEmpty);

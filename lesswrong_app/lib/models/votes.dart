@@ -145,17 +145,11 @@ baseScore voteCount extendedScore currentUserVote currentUserExtendedVote
   /// Reactions worth showing, most popular first. A reaction that has been
   /// voted down to zero is hidden, unless [userId] took part in it.
   List<ReactionTally> tally(String? userId) {
-    final counts = <String, int>{};
-    final mine = <String>{};
-    for (final reaction in reactions) {
-      final delta = reaction.stance == ReactionStance.disagreed ? -1 : 1;
-      counts.update(
-        reaction.name,
-        (count) => count + delta,
-        ifAbsent: () => delta,
-      );
-      if (reaction.userId == userId) mine.add(reaction.name);
-    }
+    final counts = _countByName(reactions);
+    final mine = {
+      for (final reaction in reactions)
+        if (reaction.userId == userId) reaction.name,
+    };
     return [
       for (final MapEntry(key: name, value: count) in counts.entries)
         if (count > 0 || mine.contains(name))
@@ -163,14 +157,33 @@ baseScore voteCount extendedScore currentUserVote currentUserExtendedVote
     ]..sort((a, b) => b.count.compareTo(a.count));
   }
 
-  /// Reactions attached to a passage, grouped by that passage.
+  /// How many stand by each reaction, less those who object to it.
+  static Map<String, int> _countByName(Iterable<Reaction> reactions) {
+    final counts = <String, int>{};
+    for (final reaction in reactions) {
+      final delta = reaction.stance == ReactionStance.disagreed ? -1 : 1;
+      counts.update(
+        reaction.name,
+        (count) => count + delta,
+        ifAbsent: () => delta,
+      );
+    }
+    return counts;
+  }
+
+  /// Reactions attached to a passage, grouped by that passage. Like on the
+  /// site, a passage counts only while more people stand by one of its
+  /// reactions than object to it.
   Map<String, List<Reaction>> get inlineReactions {
     final byQuote = <String, List<Reaction>>{};
     for (final reaction in reactions) {
       final quote = reaction.quote;
       if (quote != null) byQuote.putIfAbsent(quote, () => []).add(reaction);
     }
-    return byQuote;
+    return byQuote..removeWhere(
+      (_, reactions) =>
+          _countByName(reactions).values.every((count) => count <= 0),
+    );
   }
 
   List<Reaction> reactionsBy(String userId) =>

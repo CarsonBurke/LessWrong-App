@@ -136,6 +136,20 @@ void main() {
       );
     });
 
+    test('left empty is nothing, but what cannot be read is reported', () {
+      final empty = runs(
+        '<p>So <span class="mjpage"><span class="mjx-chtml">'
+        '<span class="mjx-math" aria-label=""></span></span></span>it is</p>',
+      );
+      expect(empty, everyElement(isA<TextRun>()));
+
+      final glyphs = runs(
+        '<p>So <mjx-container><mjx-math><mjx-c class="mjx-c1D465"></mjx-c>'
+        '</mjx-math></mjx-container></p>',
+      );
+      expect((glyphs.last as MathRun).tex, isEmpty);
+    });
+
     test('set on its own line splits the paragraph around it', () {
       expect(
         parse(
@@ -357,5 +371,49 @@ void main() {
       parse('<div data-review-results="{">Winners</div>').single,
       isA<ParagraphBlock>(),
     );
+  });
+
+  test('turns the answers of the guide to Bayes into links', () {
+    final blocks = parse('''
+<div class="arb-custom-script-1zq"><p>Which case fits you best?</p>
+<ul>
+<li><p>The <em>basics</em>.</p>
+<ul><li>-wants: <a href="/w/bayes-rule-and-its-different-forms">Forms</a>,<a href="/w/bayes-rule-and-its-implications">Implications</a></li></ul></li>
+<li><p>Everything!</p>
+<ul><li>wants: <a href="/w/bayes-rule-and-its-different-forms">Forms</a>,<a href="/w/bayes-rule-and-its-implications">Implications</a></li></ul></li>
+<li><p>Quick</p>
+<ul><li>wants: <a href="/w/bayes-rule-and-its-different-forms">Forms</a></li>
+<li>-wants: <a href="/w/bayes-rule-and-its-implications">Implications</a></li></ul></li>
+</ul></div>''');
+    final list = blocks[1] as ListBlock;
+    final answers = [
+      for (final item in list.items) (item.single as ParagraphBlock).flow,
+    ];
+    expect(
+      answers.map((flow) => flow.plainText),
+      ['The basics.', 'Everything!', 'Quick'],
+    );
+    expect(answers.map((flow) => flow.runs.first.href), [
+      '/w/62c',
+      '/w/61b',
+      '/w/bayes-rule?lens=high-speed-intro-to-bayes-s-rule',
+    ]);
+  });
+
+  test('names embeds after their address where it says something', () {
+    String name(String url) => EmbedBlock(url).name;
+    expect(
+      name('https://manifold.markets/embed/Someone/will-it-rain-in-2027'),
+      'Will it rain in 2027',
+    );
+    expect(name('https://charts.example/lw_monthly-metrics/'), isNotEmpty);
+    for (final url in const [
+      'https://charts.example/embed/1234',
+      'https://charts.example/a/3f2a-99bc-12de',
+      'https://charts.example',
+    ]) {
+      expect(name(url), isEmpty, reason: url);
+    }
+    expect(const EmbedBlock('https://a.example/b-c', title: 'T').name, 'T');
   });
 }

@@ -42,7 +42,8 @@ void main() {
     expect(votes.mine, VoteStrength.smallUpvote);
     expect(votes.myAgreement, VoteStrength.bigDownvote);
     expect(votes.hasReactions, isTrue);
-    expect(votes.inlineReactions.keys, ['q', 'x', 'y']);
+    // Nobody stands by the reaction to “q”.
+    expect(votes.inlineReactions.keys, ['x', 'y']);
     expect(votes.tally('me'), [(name: 'typo', count: 2, mine: true)]);
   });
 

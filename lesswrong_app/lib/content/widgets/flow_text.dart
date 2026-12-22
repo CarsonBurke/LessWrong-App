@@ -7,8 +7,10 @@ import 'package:lesswrong_app/content/model/content_document.dart';
 import 'package:lesswrong_app/content/widgets/content_image.dart';
 import 'package:lesswrong_app/content/widgets/content_scope.dart';
 import 'package:lesswrong_app/content/widgets/footnote_sheet.dart';
+import 'package:lesswrong_app/content/widgets/glued_spans.dart';
 import 'package:lesswrong_app/content/widgets/intrinsic_width_hint.dart';
 import 'package:lesswrong_app/content/widgets/link_recognizer.dart';
+import 'package:lesswrong_app/content/widgets/margin_lines.dart';
 import 'package:lesswrong_app/l10n/l10n.dart';
 import 'package:lesswrong_app/theme/theme.dart';
 import 'package:material_ui/material_ui.dart';
@@ -38,6 +40,9 @@ class FlowText extends StatefulWidget {
 class _FlowTextState extends State<FlowText> {
   final List<GestureRecognizerDisposer> _recognizers = [];
   InlineSpan? _span;
+
+  /// Passages with reactions, as positions in [_span].
+  List<TextRange> _reactions = const [];
   late ContentScope _scope;
 
   @override
@@ -86,17 +91,31 @@ class _FlowTextState extends State<FlowText> {
         ContentAlign.start => isJustified ? TextAlign.justify : TextAlign.start,
       },
     );
-    return SelectionContainer.maybeOf(context) == null
+    final paragraph = SelectionContainer.maybeOf(context) == null
         ? text
         : _SelectableParagraph(child: text);
+    return _reactions.isEmpty
+        ? paragraph
+        : MarginLines(
+            passages: _reactions,
+            color: _scope.theme.palette.accent.withValues(alpha: 0.45),
+            child: paragraph,
+          );
   }
 
   InlineSpan _build() {
     _disposeRecognizers();
     final highlights = _scope.highlightsFor(widget.flow);
     final spans = <InlineSpan>[];
+    // Where each run starts, in the flow and among the spans.
+    final starts = <({int offset, int position})>[];
+    // Where a line may end within a formula.
+    final breaks = <int>{};
     var offset = 0;
+    var position = 0;
     for (final run in widget.flow.runs) {
+      starts.add((offset: offset, position: position));
+      final first = spans.length;
       final length = run.plainText.length;
       switch (run) {
         case TextRun(isShifted: false):
@@ -104,15 +123,44 @@ class _FlowTextState extends State<FlowText> {
         case final TextRun shifted:
           spans.add(_shifted(shifted));
         case final MathRun math:
-          spans.addAll(_math(math));
+          final parts = _math(math);
+          spans.addAll(parts);
+          breaks.addAll([
+            for (var part = 1; part < parts.length; part++) position + part,
+          ]);
         case final FootnoteRun footnote:
-          spans.add(_footnote(footnote));
+          spans.add(
+            _footnote(
+              footnote,
+              highlights
+                  .where((it) => it.start <= offset && it.end > offset)
+                  .firstOrNull,
+            ),
+          );
         case final ImageRun image:
           spans.add(_image(image));
       }
       offset += length;
+      for (final span in spans.skip(first)) {
+        position += span is TextSpan ? span.text!.length : 1;
+      }
     }
-    return TextSpan(style: _baseStyle, children: spans);
+
+    final glued = GluedSpans(spans, style: _baseStyle, breaks: breaks);
+    int positionOf(int offset) {
+      final start = starts.lastWhere((start) => start.offset <= offset);
+      return glued.positionOf(start.position + offset - start.offset);
+    }
+
+    _reactions = [
+      for (final highlight in highlights)
+        if (highlight.kind == HighlightKind.reaction)
+          TextRange(
+            start: positionOf(highlight.start),
+            end: positionOf(highlight.end - 1) + 1,
+          ),
+    ];
+    return TextSpan(style: _baseStyle, children: glued.spans);
   }
 
   /// Splits [run] wherever a highlight starts or ends inside it.
@@ -181,11 +229,9 @@ class _FlowTextState extends State<FlowText> {
         backgroundColor: palette.accent,
         color: palette.onAccent,
       ),
-      HighlightKind.reaction => style.copyWith(
-        decoration: TextDecoration.underline,
-        decorationColor: palette.accent.withValues(alpha: 0.7),
-        decorationStyle: TextDecorationStyle.dashed,
-      ),
+      // Marked in the margin: whole paragraphs get reactions, and underlining
+      // them would make them hard to read.
+      HighlightKind.reaction => style,
       HighlightKind.term => style.copyWith(
         decoration: TextDecoration.underline,
         decorationColor: palette.faint,
@@ -280,8 +326,15 @@ class _FlowTextState extends State<FlowText> {
     ];
   }
 
-  InlineSpan _footnote(FootnoteRun run) {
+  /// A [highlight] on the mark means that the note holds what was looked for.
+  InlineSpan _footnote(FootnoteRun run, ContentHighlight? highlight) {
     final size = _baseStyle.fontSize!;
+    final style = _baseStyle.copyWith(
+      color: _scope.theme.link,
+      fontSize: size * 0.72,
+      fontWeight: FontWeight.w600,
+      height: 1,
+    );
     return WidgetSpan(
       alignment: PlaceholderAlignment.baseline,
       baseline: TextBaseline.alphabetic,
@@ -300,12 +353,9 @@ class _FlowTextState extends State<FlowText> {
               child: MediaQuery.withNoTextScaling(
                 child: Text(
                   run.label,
-                  style: _baseStyle.copyWith(
-                    color: _scope.theme.link,
-                    fontSize: size * 0.72,
-                    fontWeight: FontWeight.w600,
-                    height: 1,
-                  ),
+                  style: highlight == null
+                      ? style
+                      : _highlighted(style, highlight),
                 ),
               ),
             ),

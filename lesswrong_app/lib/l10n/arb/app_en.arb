@@ -190,6 +190,8 @@
   "spoilerReveal": "Spoiler: tap to reveal",
   "modelWritten": "Written by an AI model",
   "playVideo": "Play video",
+  "codeWrap": "Wrap long lines",
+  "widgetTitle": "Interactive figure by the author",
   "embedTitle": "Interactive content",
   "embedLoad": "Load here",
   "openInBrowser": "Open in browser",

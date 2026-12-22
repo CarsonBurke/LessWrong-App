@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:lesswrong_app/content/image_cache.dart';
 import 'package:lesswrong_app/content/image_urls.dart';
 import 'package:lesswrong_app/content/model/content_document.dart';
+import 'package:lesswrong_app/content/widgets/content_image.dart';
 import 'package:lesswrong_app/l10n/l10n.dart';
 import 'package:lesswrong_app/theme/theme.dart';
 import 'package:material_ui/material_ui.dart';
@@ -191,30 +192,40 @@ class _ZoomableImageState extends State<_ZoomableImage>
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final picture = Center(
-      child: CachedNetworkImage(
-        imageUrl: sizedImageUrl(widget.image.url, 2048),
+  Widget _copy(int pixels, {PlaceholderWidgetBuilder? placeholder}) =>
+      CachedNetworkImage(
+        imageUrl: sizedImageUrl(widget.image.url, pixels),
         cacheManager: ContentImageCache(),
         fit: BoxFit.contain,
-        // The page's smaller copy is almost always cached: show it at once.
-        placeholder: (context, _) => CachedNetworkImage(
-          imageUrl: sizedImageUrl(
-            widget.image.url,
-            (MediaQuery.sizeOf(context).width *
-                    MediaQuery.devicePixelRatioOf(context))
-                .ceil(),
+        // Transparent images are mostly drawn for a white page.
+        color: Colors.white,
+        colorBlendMode: BlendMode.dstOver,
+        placeholder: placeholder,
+        errorWidget: (_, _, _) => const Center(
+          child: Icon(
+            Icons.broken_image_outlined,
+            color: Colors.white54,
+            size: 48,
           ),
-          cacheManager: ContentImageCache(),
-          fit: BoxFit.contain,
         ),
-        errorWidget: (_, _, _) => const Icon(
-          Icons.broken_image_outlined,
-          color: Colors.white54,
-          size: 48,
-        ),
-      ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final url = widget.image.url;
+    // At least as large as in the post, however few pixels it has.
+    final picture = SizedBox.expand(
+      child: ContentNetworkImage.isSvg(url)
+          ? Center(child: ContentNetworkImage(url: url))
+          : _copy(
+              2048,
+              // The page's smaller copy is almost always cached.
+              placeholder: (context, _) => _copy(
+                (MediaQuery.sizeOf(context).width *
+                        MediaQuery.devicePixelRatioOf(context))
+                    .ceil(),
+              ),
+            ),
     );
     return GestureDetector(
       onTap: widget.onTap,
