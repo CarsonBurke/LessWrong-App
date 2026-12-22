@@ -58,23 +58,55 @@ class MarkdownSheet<T> extends StatefulWidget {
   State<MarkdownSheet<T>> createState() => _MarkdownSheetState<T>();
 }
 
+/// Returns what [sheet] sent, even if it was closed before that arrived, or
+/// `null` if nothing was.
 Future<T?> showMarkdownSheet<T>(
   BuildContext context,
   MarkdownSheet<T> sheet,
-) => showModalBottomSheet<T>(
-  context: context,
-  useRootNavigator: true,
-  isScrollControlled: true,
-  useSafeArea: true,
-  builder: (_) => sheet,
-);
+) async {
+  Future<T?>? outcome;
+  final sent = await showModalBottomSheet<T>(
+    context: context,
+    useRootNavigator: true,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (_) => NotificationListener<_ClosedWhileSending<T>>(
+      onNotification: (notification) {
+        outcome = notification.outcome;
+        return true;
+      },
+      child: sheet,
+    ),
+  );
+  return sent ?? await outcome;
+}
+
+class _ClosedWhileSending<T> extends Notification {
+  const _ClosedWhileSending(this.outcome);
+
+  final Future<T?> outcome;
+}
+
+/// The site has another version than the one that was edited.
+class _ChangedOnSite implements Exception {
+  const _ChangedOnSite(this.current);
+
+  final EditableText current;
+}
 
 class _MarkdownSheetState<T> extends State<MarkdownSheet<T>> {
   final _text = TextEditingController();
+  final _history = UndoHistoryController();
   late final DraftStore _drafts = getIt(param1: context.account?.id);
   Timer? _autosave;
   bool _isLoading = true;
-  bool _isSending = false;
+
+  /// What is on its way to the site.
+  Future<T>? _sending;
+  bool get _isSending => _sending != null;
+
+  /// On its way out, or gone.
+  bool _isClosed = false;
   bool _isPreview = false;
   TextFormat _format = TextFormat.markdown;
 
@@ -159,24 +191,85 @@ class _MarkdownSheetState<T> extends State<MarkdownSheet<T>> {
   }
 
   Future<void> _send() async {
+    final sending = _deliver(_text.text.trim());
     setState(() {
-      _isSending = true;
+      _sending = sending;
       _error = null;
     });
     try {
-      final sent = await widget.send(_text.text.trim());
-      _autosave?.cancel();
-      _text.removeListener(_onEdited);
-      await _drafts.discard(widget.draftKey);
-      if (mounted) Navigator.pop(context, sent);
+      final sent = await sending;
+      if (!_isClosed && mounted) Navigator.pop(context, sent);
     } on ApiException catch (error) {
       if (!mounted) return;
       setState(() {
         _error = error;
-        _isSending = false;
+        _sending = null;
+      });
+    } on _ChangedOnSite catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _sending = null;
+        _base = _original;
+        _original = error.current.markdown;
+        _format = error.current.format;
+        _hasConflict = true;
       });
     }
   }
+
+  Future<T> _deliver(String markdown) async {
+    if (widget.load case final load?) {
+      // It may have been edited on the site while this was open.
+      final current = await load();
+      if (current.markdown != _original || current.format != _format) {
+        throw _ChangedOnSite(current);
+      }
+    }
+    final sent = await widget.send(markdown);
+    _autosave?.cancel();
+    _text.removeListener(_onEdited);
+    await _drafts.discard(widget.draftKey);
+    return sent;
+  }
+
+  void _onPopped(bool didPop, Object? result) {
+    if (!didPop) return;
+    _isClosed = true;
+    if (result != null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final l10n = context.l10n;
+    if (_sending case final sending?) {
+      _ClosedWhileSending<T>(
+        _followUp(sending, messenger, l10n),
+      ).dispatch(context);
+    } else if (!_isLoading && _text.text.trim().isNotEmpty && _isChanged) {
+      messenger.showMessage(l10n.draftKept);
+    }
+  }
+
+  /// Tells how [sending] ended when there is no sheet left to show it.
+  static Future<T?> _followUp<T>(
+    Future<T> sending,
+    ScaffoldMessengerState messenger,
+    AppLocalizations l10n,
+  ) async {
+    try {
+      final sent = await sending;
+      if (messenger.mounted) messenger.showMessage(l10n.composeSent);
+      return sent;
+    } on ApiException catch (error) {
+      if (messenger.mounted) {
+        messenger.showMessage(
+          '${error.localizedMessage(l10n)} ${l10n.draftKept}',
+        );
+      }
+    } on _ChangedOnSite {
+      if (messenger.mounted) messenger.showMessage(l10n.composeChangedOnSite);
+    }
+    return null;
+  }
+
+  bool get _isChanged => _text.text.trim() != _original.trim();
 
   @override
   void dispose() {
@@ -185,6 +278,7 @@ class _MarkdownSheetState<T> extends State<MarkdownSheet<T>> {
       _saveDraft();
     }
     _text.dispose();
+    _history.dispose();
     super.dispose();
   }
 
@@ -195,7 +289,7 @@ class _MarkdownSheetState<T> extends State<MarkdownSheet<T>> {
     final error = _error;
     final loadError = _loadError;
 
-    return Padding(
+    final sheet = Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -255,6 +349,7 @@ class _MarkdownSheetState<T> extends State<MarkdownSheet<T>> {
           if (_hasConflict)
             RestoredBanner(
               hasConflict: true,
+              siteVersion: _original,
               onDiscard: () => _resolve(keep: false),
               onKeep: () => _resolve(keep: true),
             )
@@ -283,6 +378,7 @@ class _MarkdownSheetState<T> extends State<MarkdownSheet<T>> {
                       ?widget.header,
                       TextField(
                         controller: _text,
+                        undoController: _history,
                         autofocus: true,
                         readOnly: _isSending,
                         maxLines: null,
@@ -316,7 +412,10 @@ class _MarkdownSheetState<T> extends State<MarkdownSheet<T>> {
                         ? const SizedBox(height: AppSpacing.minTouchTarget)
                         : AbsorbPointer(
                             absorbing: _isSending,
-                            child: MarkdownToolbar(controller: _text),
+                            child: MarkdownToolbar(
+                              controller: _text,
+                              history: _history,
+                            ),
                           ),
                   ),
                   TextButton(
@@ -330,5 +429,6 @@ class _MarkdownSheetState<T> extends State<MarkdownSheet<T>> {
         ],
       ),
     );
+    return PopScope(onPopInvokedWithResult: _onPopped, child: sheet);
   }
 }

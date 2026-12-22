@@ -105,6 +105,12 @@ void main() {
         'text': 'Old',
         'updated_at': 0,
       });
+      await old.insert('drafts', {
+        'account': '',
+        'key': 'post/null',
+        'text': 'New post',
+        'updated_at': 0,
+      });
       await old.close();
       final upgraded = await LocalDatabase.open(
         factory: databaseFactoryFfi,
@@ -113,6 +119,7 @@ void main() {
       addTearDown(upgraded.close);
       final store = DraftStore(upgraded);
       expect(await store.read(key), 'Old');
+      expect(await store.read(const DraftKey.newPost('0')), 'New post');
       await store.write(key, 'New', base: 'Theirs');
       expect((await store.find(key))!.base, 'Theirs');
     });
@@ -130,22 +137,42 @@ void main() {
 
     test('every draft with a page of its own leads there', () {
       final locations = {
-        const DraftKey.post(null): '/compose/post',
+        const DraftKey.newPost('a'): '/compose/post?draft=a',
         const DraftKey.post('p'): '/compose/post?id=p',
         const DraftKey.message('c'): '/inbox/c',
         const DraftKey.bio('ada'): '/users/ada',
-        const DraftKey.reply(postId: 'p'): '/posts/p',
-        const DraftKey.reply(postId: 'p', parentId: 'answer'): '/posts/p',
+        const DraftKey.reply(postId: 'p'): null,
         const DraftKey.reply(postId: 'p', parentId: 'review'): '/posts/p',
-        const DraftKey.reply(postId: 'p', parentId: 'c'):
-            '/posts/p?commentId=c',
-        const DraftKey.reply(postId: null, parentId: 'c'): '/comments/c',
-        const DraftKey.edit('c'): '/comments/c',
         const DraftKey.quickTake(): null,
       };
       for (final MapEntry(:key, :value) in locations.entries) {
         expect(key.location, value, reason: key.value);
       }
+    });
+
+    test('every draft of a comment knows what it is for', () {
+      final subjects = {
+        const DraftKey.reply(postId: 'p'): (CommentDraftKind.comment, 'p'),
+        const DraftKey.reply(postId: 'p', parentId: 'answer'): (
+          CommentDraftKind.answer,
+          'p',
+        ),
+        const DraftKey.reply(postId: 'p', parentId: 'c'): (
+          CommentDraftKind.reply,
+          'c',
+        ),
+        const DraftKey.reply(postId: null, parentId: 'c'): (
+          CommentDraftKind.reply,
+          'c',
+        ),
+        const DraftKey.topic('t'): (CommentDraftKind.topic, 't'),
+        const DraftKey.edit('c'): (CommentDraftKind.edit, 'c'),
+      };
+      for (final MapEntry(:key, value: (kind, id)) in subjects.entries) {
+        expect(key.commentSubject, (kind: kind, id: id), reason: key.value);
+      }
+      expect(const DraftKey.quickTake().commentSubject, isNull);
+      expect(const DraftKey.message('m').commentSubject, isNull);
     });
   });
 

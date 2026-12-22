@@ -176,8 +176,10 @@ GoRouter createRouter() => GoRouter(
     ),
     GoRoute(
       path: '/compose/post',
-      builder: (_, state) =>
-          PostEditorPage(postId: state.uri.queryParameters['id']),
+      builder: (_, state) => PostEditorPage(
+        postId: state.uri.queryParameters['id'],
+        draftId: state.uri.queryParameters['draft'],
+      ),
     ),
     GoRoute(path: '/settings', builder: (_, _) => const SettingsPage()),
     GoRoute(

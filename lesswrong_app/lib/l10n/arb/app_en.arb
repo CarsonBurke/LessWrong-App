@@ -954,5 +954,30 @@
   "startFailedMessage": "What the app keeps on this device could not be opened. The device may be out of space.",
   "startErase": "Erase and start over",
   "startEraseTitle": "Erase what is on this device?",
-  "startEraseMessage": "Saved posts, reading history and anything you have not sent yet will be lost. What is on LessWrong stays there."
+  "startEraseMessage": "Saved posts, reading history and anything you have not sent yet will be lost. What is on LessWrong stays there.",
+  "draftDiscardChangesTitle": "Discard your changes?",
+  "draftDiscardChangesMessage": "What you wrote on this phone and did not save will be gone.",
+  "draftDiscardChangesAction": "Discard",
+  "draftSiteVersion": "The version on the site",
+  "draftKept": "Kept in your drafts on this phone.",
+  "draftStateChanged": "This was published or taken back on the site in the meantime. Check it and save again.",
+  "postUnpublish": "Move to drafts",
+  "postUnpublishTitle": "Move this post to drafts?",
+  "postUnpublishMessage": "Readers will no longer see it. You can publish it again later.",
+  "linkInvalid": "Enter the address of a web page.",
+  "composeSent": "Sent.",
+  "composeChangedOnSite": "This has changed on the site, so it was not saved. Your version is kept in your drafts.",
+  "redo": "Redo",
+  "voteUpStrong": "Strong upvote",
+  "voteDownStrong": "Strong downvote",
+  "voteAgreeStrong": "Strongly agree",
+  "voteDisagreeStrong": "Strongly disagree",
+  "karmaOn": "on {title}",
+  "@karmaOn": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  }
 }

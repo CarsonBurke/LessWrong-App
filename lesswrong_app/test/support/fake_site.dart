@@ -24,6 +24,9 @@ class FakeSite {
 
   static const _listLength = 4;
 
+  /// Holds back every answer until it completes, if set.
+  Future<void>? hold;
+
   /// The names of the operations asked for, in order.
   final List<String> requests = [];
   int _ids = 0;
@@ -32,6 +35,7 @@ class FakeSite {
 
   Future<http.Response> _respond(http.Request request) async {
     final body = jsonDecode(request.body);
+    await hold;
     return http.Response.bytes(
       utf8.encode(
         jsonEncode(body is List ? _search(body) : _execute(body as Map)),

@@ -91,12 +91,38 @@ class _DraftsState extends State<_Drafts> {
     if (location != null) {
       await _edit(location);
     } else if (draft.key.isQuickTake) {
-      await showCommentComposer(context, const ComposeQuickTake());
-      await _loadLocal();
+      await _compose(const ComposeQuickTake());
+    } else if (draft.key.commentSubject case final subject?) {
+      try {
+        final target = await _targetOf(subject);
+        if (mounted) await _compose(target);
+      } on ApiException catch (error) {
+        if (mounted) context.showFailure(error);
+      }
     } else {
       await Clipboard.setData(ClipboardData(text: draft.text));
       if (mounted) context.showMessage(context.l10n.textCopied);
     }
+  }
+
+  /// What is answered is shown while writing, so it has to be there first.
+  static Future<ComposeTarget> _targetOf(CommentDraftSubject subject) async {
+    final CommentDraftSubject(:kind, :id) = subject;
+    final comments = getIt<CommentsRepository>();
+    return switch (kind) {
+      CommentDraftKind.comment => ComposeComment(postId: id),
+      CommentDraftKind.answer => ComposeComment(postId: id, isAnswer: true),
+      CommentDraftKind.topic => ComposeComment(tagId: id),
+      CommentDraftKind.reply => ComposeReply(await comments.fetchComment(id)),
+      CommentDraftKind.edit => ComposeEdit(await comments.fetchComment(id)),
+    };
+  }
+
+  Future<void> _compose(ComposeTarget target) async {
+    final sent = await showCommentComposer(context, target);
+    if (!mounted) return;
+    unawaited(_loadLocal());
+    if (sent != null) await context.push(sent.location);
   }
 
   Future<void> _discardLocal(LocalDraft draft) async {
@@ -138,7 +164,7 @@ class _DraftsState extends State<_Drafts> {
                       draft,
                       key: ValueKey(draft.key),
                       onTap: () => _resume(draft),
-                      onDismissed: () => _discardLocal(draft),
+                      onDelete: () => _discardLocal(draft),
                     ),
                   SectionHeader(l10n.draftsPosts),
                 ],
@@ -196,13 +222,13 @@ class _LocalDraftTile extends StatelessWidget {
   const _LocalDraftTile(
     this.draft, {
     required this.onTap,
-    required this.onDismissed,
+    required this.onDelete,
     super.key,
   });
 
   final LocalDraft draft;
   final VoidCallback onTap;
-  final VoidCallback onDismissed;
+  final VoidCallback onDelete;
 
   String get _summary {
     if (!draft.key.isPost) return draft.text;
@@ -220,7 +246,7 @@ class _LocalDraftTile extends StatelessWidget {
       background: ColoredBox(
         color: Theme.of(context).colorScheme.surfaceContainerHigh,
       ),
-      onDismissed: (_) => onDismissed(),
+      onDismissed: (_) => onDelete(),
       child: ListTile(
         title: Text(
           _summary,
@@ -237,6 +263,12 @@ class _LocalDraftTile extends StatelessWidget {
             },
             l10n.timeAgo(draft.updatedAt),
           ].join('  ·  '),
+        ),
+        contentPadding: const EdgeInsets.only(left: AppSpacing.lg),
+        trailing: IconButton(
+          tooltip: l10n.delete,
+          icon: const Icon(Icons.delete_outline_rounded),
+          onPressed: onDelete,
         ),
         onTap: onTap,
       ),

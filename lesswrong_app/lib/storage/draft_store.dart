@@ -9,32 +9,54 @@ extension type const DraftKey._(String value) {
   const DraftKey.edit(String documentId) : this._('edit/$documentId');
   const DraftKey.quickTake() : this._('quick-take');
 
-  /// A post being edited, or a new one if [postId] is `null`.
-  const DraftKey.post(String? postId) : this._('post/$postId');
+  const DraftKey.post(String postId) : this._('post/$postId');
+
+  /// A post the site has not heard of. There can be any number.
+  const DraftKey.newPost(String draftId) : this._('new-post/$draftId');
   const DraftKey.bio(String userSlug) : this._('bio/$userSlug');
   const DraftKey.message(String conversationId)
     : this._('message/$conversationId');
 
   bool get isQuickTake => value == 'quick-take';
-  bool get isPost => value.startsWith('post/');
+  bool get isPost => value.startsWith('post/') || isNewPost;
+  bool get isNewPost => value.startsWith('new-post/');
   bool get isMessage => value.startsWith('message/');
+
+  /// The post, comment or topic that a comment is for, or is.
+  CommentDraftSubject? get commentSubject => switch (value.split('/')) {
+    ['reply', final postId, 'null'] when postId != 'null' => (
+      kind: CommentDraftKind.comment,
+      id: postId,
+    ),
+    ['reply', final postId, 'answer'] => (
+      kind: CommentDraftKind.answer,
+      id: postId,
+    ),
+    // Which year it is for, only the page of the post knows.
+    ['reply', _, 'review'] => null,
+    ['reply', _, final parentId] when parentId != 'null' => (
+      kind: CommentDraftKind.reply,
+      id: parentId,
+    ),
+    ['topic', final id] => (kind: CommentDraftKind.topic, id: id),
+    ['edit', final id] => (kind: CommentDraftKind.edit, id: id),
+    _ => null,
+  };
 
   /// The page to continue writing on, for drafts that have one of their own.
   String? get location => switch (value.split('/')) {
-    ['post', 'null'] => '/compose/post',
+    ['new-post', final id] => '/compose/post?draft=$id',
     ['post', final id] => '/compose/post?id=$id',
     ['message', final id] => '/inbox/$id',
     ['bio', final slug] => '/users/$slug',
-    ['reply', final postId, 'null' || 'answer' || 'review']
-        when postId != 'null' =>
-      '/posts/$postId',
-    ['reply', final postId, final parentId] when postId != 'null' =>
-      '/posts/$postId?commentId=$parentId',
-    ['reply', _, final parentId] => '/comments/$parentId',
-    ['edit', final id] => '/comments/$id',
+    ['reply', final postId, 'review'] => '/posts/$postId',
     _ => null,
   };
 }
+
+enum CommentDraftKind { comment, answer, reply, topic, edit }
+
+typedef CommentDraftSubject = ({CommentDraftKind kind, String id});
 
 class LocalDraft extends Equatable {
   const LocalDraft(this.key, this.text, this.updatedAt, {this.base});

@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'package:lesswrong_app/compose/markdown_field.dart';
 import 'package:lesswrong_app/l10n/l10n.dart';
 import 'package:lesswrong_app/navigation/open_link.dart';
 import 'package:lesswrong_app/theme/theme.dart';
@@ -12,12 +13,33 @@ class RestoredBanner extends StatelessWidget {
     required this.hasConflict,
     required this.onDiscard,
     required this.onKeep,
+    this.siteVersion = '',
     super.key,
   });
 
   final bool hasConflict;
+
+  /// What the site has, to look at before choosing it.
+  final String siteVersion;
   final VoidCallback onDiscard;
   final VoidCallback onKeep;
+
+  /// Text that was typed is gone for good after this, so not on one tap.
+  Future<void> _discard(BuildContext context) async {
+    final l10n = context.l10n;
+    final isSure = hasConflict
+        ? await showDialog<bool>(
+            context: context,
+            builder: (_) => _SiteVersionDialog(siteVersion),
+          )
+        : await confirm(
+            context,
+            title: l10n.draftDiscardChangesTitle,
+            message: l10n.draftDiscardChangesMessage,
+            action: l10n.draftDiscardChangesAction,
+          );
+    if (isSure ?? false) onDiscard();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -26,7 +48,7 @@ class RestoredBanner extends StatelessWidget {
       content: Text(hasConflict ? l10n.draftConflict : l10n.draftRestored),
       actions: [
         TextButton(
-          onPressed: onDiscard,
+          onPressed: () => _discard(context),
           child: Text(
             hasConflict ? l10n.draftUseSite : l10n.draftDiscardChanges,
           ),
@@ -34,6 +56,35 @@ class RestoredBanner extends StatelessWidget {
         TextButton(
           onPressed: onKeep,
           child: Text(hasConflict ? l10n.draftUseMine : l10n.draftKeepChanges),
+        ),
+      ],
+    );
+  }
+}
+
+class _SiteVersionDialog extends StatelessWidget {
+  const _SiteVersionDialog(this.markdown);
+
+  final String markdown;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return AlertDialog(
+      title: Text(l10n.draftSiteVersion),
+      scrollable: true,
+      content: SizedBox(
+        width: double.maxFinite,
+        child: MarkdownPreview(markdown),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: Text(l10n.cancel),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: Text(l10n.draftUseSite),
         ),
       ],
     );

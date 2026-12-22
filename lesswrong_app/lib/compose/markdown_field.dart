@@ -12,9 +12,16 @@ import 'package:material_ui/material_ui.dart';
 
 /// Buttons that insert markdown around the selection.
 class MarkdownToolbar extends StatelessWidget {
-  const MarkdownToolbar({required this.controller, super.key});
+  const MarkdownToolbar({
+    required this.controller,
+    required this.history,
+    super.key,
+  });
 
   final TextEditingController controller;
+
+  /// What undoes changes to the text, those of the buttons included.
+  final UndoHistoryController history;
 
   @override
   Widget build(BuildContext context) {
@@ -29,6 +36,24 @@ class MarkdownToolbar extends StatelessWidget {
       scrollDirection: Axis.horizontal,
       child: Row(
         children: [
+          ValueListenableBuilder(
+            valueListenable: history,
+            builder: (_, value, _) => Row(
+              children: [
+                IconButton(
+                  icon: const Icon(Icons.undo_rounded, size: 21),
+                  tooltip: l10n.undo,
+                  onPressed: value.canUndo ? history.undo : null,
+                ),
+                if (value.canRedo)
+                  IconButton(
+                    icon: const Icon(Icons.redo_rounded, size: 21),
+                    tooltip: l10n.redo,
+                    onPressed: history.redo,
+                  ),
+              ],
+            ),
+          ),
           button(
             Icons.format_bold_rounded,
             l10n.formatBold,

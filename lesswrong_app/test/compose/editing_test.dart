@@ -1,9 +1,16 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:http/http.dart' as http;
 import 'package:lesswrong_app/api/api.dart';
+import 'package:lesswrong_app/app/router.dart';
+import 'package:lesswrong_app/compose/comment_composer.dart';
+import 'package:lesswrong_app/compose/markdown_sheet.dart';
 import 'package:lesswrong_app/compose/widgets/edit_notices.dart';
 import 'package:lesswrong_app/injection.dart';
+import 'package:lesswrong_app/models/models.dart';
 import 'package:lesswrong_app/repositories/repositories.dart';
 import 'package:lesswrong_app/storage/storage.dart';
 import 'package:material_ui/material_ui.dart';
@@ -25,6 +32,8 @@ void main() {
     String? url,
   }) => FakeSite(
     overrides: {
+      'Comment._id': 'c',
+      'Comment.postId': 'p',
       'User._id': testUser.id,
       'Post.title': 'Title',
       'Post.draft': isDraft,
@@ -55,6 +64,14 @@ void main() {
 
   FilledButton button(WidgetTester tester, String label) =>
       tester.widget(find.widgetWithText(FilledButton, label));
+
+  Future<void> save(WidgetTester tester) async {
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.settle();
+    // How it is published can be changed with it.
+    await tester.tap(find.widgetWithText(FilledButton, 'Save').last);
+    await tester.settle();
+  }
 
   testWidgets('a post published since stays public', (tester) async {
     await tester.startApp(site());
@@ -92,6 +109,10 @@ void main() {
     await keep(tester, 'On the phone', base: 'Older');
     await tester.go(page);
     await tester.tap(find.text('Use the site’s'));
+    await tester.settle();
+    expect(find.textContaining('Newer'), findsOneWidget, reason: 'to look at');
+    expect(find.text('On the phone'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Use the site’s'));
     await tester.settle();
     expect(find.text('Newer'), findsOneWidget);
     expect(await tester.runAsync(() => drafts().find(key)), isNull);
@@ -136,5 +157,192 @@ void main() {
     );
     expect(await tester.runAsync(() => drafts().all()), isEmpty);
     await tester.stopApp();
+  });
+
+  testWidgets('changes are not discarded on one tap', (tester) async {
+    await tester.startApp(site());
+    await keep(tester, 'On the phone', base: 'On the site');
+    await tester.go(page);
+    await tester.tap(find.text('Discard them'));
+    await tester.settle();
+    await tester.tap(find.text('Cancel'));
+    await tester.settle();
+    expect(find.text('On the phone'), findsOneWidget);
+    await tester.tap(find.text('Discard them'));
+    await tester.settle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Discard'));
+    await tester.settle();
+    expect(find.text('On the site'), findsOneWidget);
+    await tester.stopApp();
+  });
+
+  testWidgets('what the site got while editing is not replaced', (
+    tester,
+  ) async {
+    final fake = site();
+    await tester.startApp(fake);
+    await tester.go(page);
+    await tester.enterText(find.byType(TextField).last, 'On the phone');
+    fake.overrides['Revision.markdown'] = 'Newer';
+    fake.requests.clear();
+    await save(tester);
+    expect(fake.requests, isNot(contains('UpdatePost')));
+    expect(find.text('Use mine'), findsOneWidget);
+    await tester.tap(find.text('Use mine'));
+    await tester.settle();
+    await save(tester);
+    expect(fake.requests, contains('UpdatePost'));
+    await tester.stopApp();
+  });
+
+  testWidgets('a post taken back while editing is not published', (
+    tester,
+  ) async {
+    final fake = site();
+    await tester.startApp(fake);
+    await tester.go(page);
+    await tester.enterText(find.byType(TextField).last, 'On the phone');
+    fake.overrides['Post.draft'] = true;
+    fake.requests.clear();
+    await save(tester);
+    expect(fake.requests, isNot(contains('UpdatePost')));
+    expect(find.widgetWithText(FilledButton, 'Publish'), findsOneWidget);
+    expect(find.text('On the phone'), findsOneWidget);
+    await tester.stopApp();
+  });
+
+  testWidgets('each new post is a draft of its own', (tester) async {
+    await tester.startApp(site());
+    for (final title in ['First', 'Second']) {
+      await tester.go('/you');
+      unawaited(rootNavigatorKey.currentContext!.push('/compose/post'));
+      await tester.settle();
+      expect(find.text('First'), findsNothing);
+      await tester.enterText(find.byType(TextField).first, title);
+      rootNavigatorKey.currentContext!.pop();
+      await tester.settle();
+      expect(find.text('Kept in your drafts on this phone.'), findsOneWidget);
+    }
+    await tester.go('/drafts');
+    expect(find.text('Second'), findsOneWidget);
+    await tester.tap(find.text('First'));
+    await tester.settle();
+    expect(find.widgetWithText(TextField, 'First'), findsOneWidget);
+    await tester.stopApp();
+  });
+
+  testWidgets('a linked address is one that works', (tester) async {
+    await tester.startApp(site());
+    await tester.go('/compose/post');
+    Future<void> link(String address) async {
+      await tester.tap(find.byType(PopupMenuButton<VoidCallback>));
+      await tester.settle();
+      await tester.tap(find.text('Link post'));
+      await tester.settle();
+      await tester.enterText(find.byType(TextField).last, address);
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await tester.settle();
+    }
+
+    await link('not an address');
+    expect(find.text('Enter the address of a web page.'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.settle();
+    await link('example.com/article');
+    expect(find.text('https://example.com/article'), findsOneWidget);
+    await tester.stopApp();
+  });
+
+  group('a comment', () {
+    /// Opens the sheet and types [text]. What it returns goes to [onSent].
+    Future<void> write(
+      WidgetTester tester,
+      String text, {
+      required ValueChanged<Comment?> onSent,
+    }) async {
+      unawaited(
+        showCommentComposer(
+          rootNavigatorKey.currentContext!,
+          const ComposeComment(postId: 'p'),
+        ).then(onSent),
+      );
+      await tester.settle();
+      await tester.enterText(find.byType(TextField).last, text);
+      await tester.pump();
+    }
+
+    testWidgets('sent from a closed sheet still arrives', (tester) async {
+      final fake = site();
+      await tester.startApp(fake);
+      final answer = Completer<void>();
+      fake.hold = answer.future;
+      Comment? sent;
+      await write(tester, 'Hello', onSent: (comment) => sent = comment);
+      await tester.tap(find.widgetWithText(FilledButton, 'Post'));
+      await tester.pump();
+      Navigator.of(tester.element(find.byType(TextField).last)).pop();
+      await tester.settle();
+      expect(sent, isNull);
+      answer.complete();
+      await tester.settle();
+      expect(sent?.id, 'c');
+      expect(find.text('Sent.'), findsOneWidget);
+      expect(await tester.runAsync(() => drafts().all()), isEmpty);
+      await tester.stopApp();
+    });
+
+    testWidgets('that fails from a closed sheet says so', (tester) async {
+      final fake = site();
+      await tester.startApp(fake);
+      final answer = Completer<void>();
+      fake.hold = answer.future;
+      await write(tester, 'Hello', onSent: (_) {});
+      await tester.tap(find.widgetWithText(FilledButton, 'Post'));
+      await tester.pump();
+      Navigator.of(tester.element(find.byType(TextField).last)).pop();
+      await tester.settle();
+      answer.completeError(http.ClientException('gone'));
+      await tester.settle();
+      expect(find.textContaining('Kept in your drafts'), findsOneWidget);
+      final kept = await tester.runAsync(() => drafts().all());
+      expect(kept!.single.text, 'Hello');
+      await tester.stopApp();
+    });
+
+    testWidgets('is gone on with where it was begun', (tester) async {
+      await tester.startApp(site());
+      await tester.runAsync(
+        () => drafts().write(
+          const DraftKey.reply(postId: 'p', parentId: 'c'),
+          'Half a thought',
+        ),
+      );
+      await tester.go('/drafts');
+      await tester.tap(find.text('Half a thought'));
+      await tester.settle();
+      expect(find.byType(MarkdownSheet<Comment>), findsOneWidget);
+      expect(find.widgetWithText(TextField, 'Half a thought'), findsOneWidget);
+      await tester.stopApp();
+    });
+
+    testWidgets('changed on the site while editing is not replaced', (
+      tester,
+    ) async {
+      final fake = site(markdown: 'Older');
+      await tester.startApp(fake);
+      await tester.runAsync(
+        () => drafts().write(const DraftKey.edit('c'), 'Mine', base: 'Older'),
+      );
+      await tester.go('/drafts');
+      await tester.tap(find.text('Mine'));
+      await tester.settle();
+      fake.overrides['Revision.markdown'] = 'Newer';
+      fake.requests.clear();
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await tester.settle();
+      expect(fake.requests, hasLength(1), reason: 'it only looked');
+      expect(find.text('Use mine'), findsOneWidget);
+      await tester.stopApp();
+    });
   });
 }

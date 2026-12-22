@@ -24,10 +24,13 @@ import 'package:material_ui/material_ui.dart';
 /// connection or running out of battery costs nothing. The site hears of it
 /// when the draft is saved or the post published.
 class PostEditorPage extends StatelessWidget {
-  const PostEditorPage({this.postId, super.key});
+  const PostEditorPage({this.postId, this.draftId, super.key});
 
   /// The post to edit, or `null` for a new one.
   final String? postId;
+
+  /// The new post on this device to go on with, or `null` to begin another.
+  final String? draftId;
 
   @override
   Widget build(BuildContext context) {
@@ -43,14 +46,19 @@ class PostEditorPage extends StatelessWidget {
         ),
       );
     }
-    return _PostEditor(postId: postId, userId: userId);
+    return _PostEditor(postId: postId, draftId: draftId, userId: userId);
   }
 }
 
 class _PostEditor extends StatefulWidget {
-  const _PostEditor({required this.postId, required this.userId});
+  const _PostEditor({
+    required this.postId,
+    required this.draftId,
+    required this.userId,
+  });
 
   final String? postId;
+  final String? draftId;
   final String userId;
 
   @override
@@ -61,11 +69,22 @@ class _PostEditorState extends State<_PostEditor> {
   final _title = TextEditingController();
   final _body = TextEditingController();
   final _bodyFocus = FocusNode();
+  final _bodyHistory = UndoHistoryController();
   late final DraftStore _drafts = getIt(param1: widget.userId);
   Timer? _autosave;
 
   /// Changes once a new post has been saved to the site.
   late String? _postId = widget.postId;
+
+  late final _newPostKey = DraftKey.newPost(
+    widget.draftId ?? '${DateTime.now().microsecondsSinceEpoch}',
+  );
+
+  /// Where what is not on the site yet is kept.
+  DraftKey get _key => switch (_postId) {
+    final id? => DraftKey.post(id),
+    null => _newPostKey,
+  };
 
   /// The version on the site, or `null` if it could not be loaded.
   late PostDraft? _saved = widget.postId == null ? const PostDraft() : null;
@@ -94,6 +113,8 @@ class _PostEditorState extends State<_PostEditor> {
   /// replace, or whether it would publish.
   bool get _canSave => !_isSaving && !_hasConflict && _saved != null;
 
+  bool get _isUnsaved => !_isLoading && _current != _saved && !_current.isBlank;
+
   @override
   void initState() {
     super.initState();
@@ -111,6 +132,7 @@ class _PostEditorState extends State<_PostEditor> {
     _title.dispose();
     _body.dispose();
     _bodyFocus.dispose();
+    _bodyHistory.dispose();
     super.dispose();
   }
 
@@ -119,7 +141,7 @@ class _PostEditorState extends State<_PostEditor> {
       _isLoading = true;
       _error = null;
     });
-    final kept = await _drafts.find(DraftKey.post(_postId));
+    final kept = await _drafts.find(_key);
     final local = _decode(kept?.text);
     final base = _decode(kept?.base);
     if (_postId case final id?) {
@@ -147,7 +169,8 @@ class _PostEditorState extends State<_PostEditor> {
         : local?.onTopOf(saved, base: base) ?? saved;
     _show(draft);
     setState(() {
-      _wasRestored = draft != saved;
+      // A new post was opened to go on with it, so that is no surprise.
+      _wasRestored = _postId != null && draft != saved;
       _hasConflict =
           local != null &&
           saved != null &&
@@ -183,7 +206,7 @@ class _PostEditorState extends State<_PostEditor> {
     final draft = _current;
     final base = _postId == null ? null : _base;
     return _drafts.write(
-      DraftKey.post(_postId),
+      _key,
       draft == _saved || draft.isBlank ? '' : _encode(draft),
       base: base == null ? null : _encode(base),
     );
@@ -212,7 +235,7 @@ class _PostEditorState extends State<_PostEditor> {
 
   Future<void> _discardChanges() async {
     final saved = _saved;
-    unawaited(_drafts.discard(DraftKey.post(_postId)));
+    unawaited(_drafts.discard(_key));
     // Opened without a connection. Without the changes, there is nothing.
     if (saved == null) return _load();
     _show(saved);
@@ -223,31 +246,61 @@ class _PostEditorState extends State<_PostEditor> {
     });
   }
 
+  /// Looks at what the site has now, since it may have been edited there while
+  /// this page was open. Returns whether [typed] can be saved on top of it.
+  Future<bool> _catchUp(String id, PostDraft typed, PostDraft saved) async {
+    final latest = await getIt<PostsRepository>().fetchForEditing(
+      id,
+      userId: widget.userId,
+    );
+    if (!mounted) return false;
+    final hasConflict = typed.conflictsWith(latest, base: saved);
+    final isSameState = latest.isDraft == saved.isDraft;
+    _show(typed.onTopOf(latest, base: saved));
+    setState(() {
+      _saved = latest;
+      _base = hasConflict ? saved : latest;
+      _hasConflict = hasConflict;
+      _wasRestored = _wasRestored || hasConflict || latest.isRichText;
+    });
+    // Saving says whether the post is public. That was decided for a post as
+    // it was before.
+    if (!isSameState) context.showMessage(context.l10n.draftStateChanged);
+    final canSave = isSameState && !hasConflict && !latest.isRichText;
+    if (!canSave) await _keep();
+    return canSave;
+  }
+
   /// Sends the post to the site, as a draft or for all to read. Returns where
   /// it can be read, or `null` if that failed.
   Future<String?> _save({required bool isDraft}) async {
-    final saved = _saved;
-    if (!_canSave || saved == null) return null;
+    final known = _saved;
+    if (!_canSave || known == null) return null;
     if (_title.text.trim().isEmpty) {
       context.showMessage(context.l10n.postNeedsTitle);
       return null;
     }
     FocusScope.of(context).unfocus();
-    final typed = _current;
     setState(() => _isSaving = true);
     final posts = getIt<PostsRepository>();
     try {
       final Post post;
       if (_postId case final id?) {
+        if (!await _catchUp(id, _current, known)) {
+          if (mounted) setState(() => _isSaving = false);
+          return null;
+        }
+        final typed = _current;
         post = await posts.update(
           id,
           typed.copyWith(isDraft: isDraft),
-          from: saved,
+          from: _saved,
         );
         await _onSaved(post, typed.copyWith(isDraft: isDraft));
       } else {
         // First as a draft, like the site does. Should publishing fail, trying
         // again publishes that draft and not a second post.
+        final typed = _current;
         final draft = typed.copyWith(isDraft: true);
         final created = await posts.create(draft);
         await _onSaved(created, draft);
@@ -274,7 +327,7 @@ class _PostEditorState extends State<_PostEditor> {
   /// and the page may have been closed.
   Future<void> _onSaved(Post post, PostDraft draft) async {
     _autosave?.cancel();
-    final key = DraftKey.post(_postId);
+    final key = _key;
     _postId = post.id;
     _options = _saved = _base = draft.copyWith(hasPendingText: false);
     _wasRestored = false;
@@ -298,6 +351,30 @@ class _PostEditorState extends State<_PostEditor> {
     _change((_) => chosen);
     final location = await _save(isDraft: false);
     if (location != null && mounted) context.pushReplacement(location);
+  }
+
+  Future<void> _unpublish() async {
+    final l10n = context.l10n;
+    final isSure = await confirm(
+      context,
+      title: l10n.postUnpublishTitle,
+      message: l10n.postUnpublishMessage,
+      action: l10n.postUnpublish,
+    );
+    if (isSure && mounted) await _saveDraft();
+  }
+
+  void _onPopped(bool didPop, Object? _) {
+    // Whoever came from the drafts knows where they are.
+    if (!didPop || widget.draftId != null || !_isUnsaved) return;
+    final router = GoRouter.of(context);
+    context.showMessage(
+      context.l10n.draftKept,
+      action: SnackBarAction(
+        label: context.l10n.open,
+        onPressed: () => router.push('/drafts'),
+      ),
+    );
   }
 
   Future<void> _editLink() async {
@@ -333,7 +410,7 @@ class _PostEditorState extends State<_PostEditor> {
             : AppErrorView(error: error, onRetry: _load),
       );
     }
-    return Scaffold(
+    final page = Scaffold(
       appBar: AppBar(
         actions: [
           IconButton(
@@ -353,6 +430,11 @@ class _PostEditorState extends State<_PostEditor> {
               if (!isPublished)
                 PopupMenuItem(value: _saveDraft, child: Text(l10n.draftSave)),
               PopupMenuItem(value: _editLink, child: Text(l10n.linkPost)),
+              if (isPublished && _options.isOwn)
+                PopupMenuItem(
+                  value: _unpublish,
+                  child: Text(l10n.postUnpublish),
+                ),
             ],
           ),
           const SizedBox(width: AppSpacing.xs),
@@ -383,6 +465,7 @@ class _PostEditorState extends State<_PostEditor> {
               else if (_wasRestored)
                 RestoredBanner(
                   hasConflict: _hasConflict,
+                  siteVersion: '# ${_saved!.title}\n\n${_saved!.markdown}',
                   onDiscard: _discardChanges,
                   onKeep: _keepChanges,
                 ),
@@ -441,6 +524,7 @@ class _PostEditorState extends State<_PostEditor> {
                             TextField(
                               controller: _body,
                               focusNode: _bodyFocus,
+                              undoController: _bodyHistory,
                               maxLines: null,
                               minLines: 12,
                               inputFormatters: const [MarkdownContinuation()],
@@ -463,7 +547,12 @@ class _PostEditorState extends State<_PostEditor> {
                 const Divider(),
                 Row(
                   children: [
-                    Expanded(child: MarkdownToolbar(controller: _body)),
+                    Expanded(
+                      child: MarkdownToolbar(
+                        controller: _body,
+                        history: _bodyHistory,
+                      ),
+                    ),
                     Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: AppSpacing.md,
@@ -484,6 +573,7 @@ class _PostEditorState extends State<_PostEditor> {
         ),
       ),
     );
+    return PopScope(onPopInvokedWithResult: _onPopped, child: page);
   }
 
   static final _word = RegExp(r'\S+');
@@ -502,6 +592,21 @@ class _LinkDialog extends StatefulWidget {
 
 class _LinkDialogState extends State<_LinkDialog> {
   late final _url = TextEditingController(text: widget.initialUrl);
+  bool _isInvalid = false;
+
+  /// The address as the site needs it, `''` for none, or `null` if [typed] is
+  /// not one.
+  static String? _normalize(String typed) {
+    final text = typed.trim();
+    if (text.isEmpty) return '';
+    final uri = Uri.tryParse(text.contains('://') ? text : 'https://$text');
+    final isPage =
+        uri != null &&
+        (uri.isScheme('https') || uri.isScheme('http')) &&
+        uri.host.contains('.') &&
+        !text.contains(RegExp(r'\s'));
+    return isPage ? '$uri' : null;
+  }
 
   @override
   void dispose() {
@@ -512,7 +617,12 @@ class _LinkDialogState extends State<_LinkDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    void submit() => Navigator.pop(context, _url.text.trim());
+    void submit() {
+      final link = _normalize(_url.text);
+      if (link == null) return setState(() => _isInvalid = true);
+      Navigator.pop(context, link);
+    }
+
     return AlertDialog(
       title: Text(l10n.linkPost),
       content: TextField(
@@ -520,7 +630,13 @@ class _LinkDialogState extends State<_LinkDialog> {
         autofocus: true,
         keyboardType: TextInputType.url,
         autocorrect: false,
-        decoration: const InputDecoration(hintText: 'https://'),
+        decoration: InputDecoration(
+          hintText: 'https://',
+          errorText: _isInvalid ? l10n.linkInvalid : null,
+        ),
+        onChanged: (_) {
+          if (_isInvalid) setState(() => _isInvalid = false);
+        },
         onSubmitted: (_) => submit(),
       ),
       actions: [
