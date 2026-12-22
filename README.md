@@ -60,10 +60,12 @@ or username.
 
 ## Running it
 
-There is no published build yet. The Flutter project is in
-[`lesswrong_app/`](lesswrong_app), and [its README](lesswrong_app/README.md)
-explains how to build it and find your way around. Android is the platform it is
-developed and tested on. The iOS project is kept up to date but has not been
-built.
+For Android, download `LessWrong-App.apk` from the
+[latest release](https://github.com/CarsonBurke/LessWrong-App/releases/latest).
+
+The Flutter project is in [`lesswrong_app/`](lesswrong_app), and
+[its README](lesswrong_app/README.md) explains how to build it and find your way
+around. Android is the platform it is developed and tested on. The iOS project
+is kept up to date but has not been built.
 
 The app is not affiliated with LessWrong.
