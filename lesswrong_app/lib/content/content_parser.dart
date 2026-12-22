@@ -702,6 +702,7 @@ class _Parser {
 
     final math = _mathSource(node);
     if (math != null) {
+      if (_isBlankMath(node)) return;
       if (math.isDisplay) {
         out.addBlock(MathBlock(math.tex));
       } else {
@@ -880,6 +881,17 @@ class _Parser {
           element.classes.contains('MJXc-display') ||
           element.querySelector('.MJXc-display') != null,
     );
+  }
+
+  /// A formula that the author left empty, and that shows as nothing.
+  static bool _isBlankMath(dom.Element element) {
+    final label =
+        element.attributes['aria-label'] ??
+        element.querySelector('[aria-label]')?.attributes['aria-label'];
+    return label != null &&
+        label.trim().isEmpty &&
+        element.text.trim().isEmpty &&
+        element.querySelector('mjx-c') == null;
   }
 
   /// TeX that was never rendered, still wrapped in its delimiters.

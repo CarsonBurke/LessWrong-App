@@ -136,6 +136,20 @@ void main() {
       );
     });
 
+    test('left empty is nothing, but what cannot be read is reported', () {
+      final empty = runs(
+        '<p>So <span class="mjpage"><span class="mjx-chtml">'
+        '<span class="mjx-math" aria-label=""></span></span></span>it is</p>',
+      );
+      expect(empty, everyElement(isA<TextRun>()));
+
+      final glyphs = runs(
+        '<p>So <mjx-container><mjx-math><mjx-c class="mjx-c1D465"></mjx-c>'
+        '</mjx-math></mjx-container></p>',
+      );
+      expect((glyphs.last as MathRun).tex, isEmpty);
+    });
+
     test('set on its own line splits the paragraph around it', () {
       expect(
         parse(
