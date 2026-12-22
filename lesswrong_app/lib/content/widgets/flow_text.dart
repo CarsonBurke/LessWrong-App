@@ -133,8 +133,14 @@ class _FlowTextState extends State<FlowText> {
             _footnote(
               footnote,
               highlights
-                  .where((it) => it.start <= offset && it.end > offset)
-                  .firstOrNull,
+                  .where(
+                    (it) =>
+                        it.kind != HighlightKind.reaction &&
+                        it.start <= offset &&
+                        it.end > offset,
+                  )
+                  // What was searched for comes after what is only marked.
+                  .lastOrNull,
             ),
           );
         case final ImageRun image:

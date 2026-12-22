@@ -223,6 +223,25 @@ void main() {
     expect(tapped, ['three']);
   });
 
+  testWidgets('a match in a footnote shows within a reaction', (tester) async {
+    await pump(
+      tester,
+      '<p>One two<sup class="footnote-reference" id="fnref1" '
+      'data-footnote-id="1"><a href="#fn1">[1]</a></sup> three.</p>'
+      '<ol class="footnotes"><li id="fn1" data-footnote-id="1">'
+      '<p>Hidden words</p></li></ol>',
+      highlights: (searcher) => [
+        ...searcher.findQuote('two three', HighlightKind.reaction),
+        ...searcher.findAll('hidden', HighlightKind.search).expand((it) => it),
+      ],
+    );
+    final marks = tester.widgetList<Text>(find.byType(Text));
+    expect(
+      marks.where((mark) => mark.style?.backgroundColor != null),
+      hasLength(1),
+    );
+  });
+
   testWidgets('code wraps unless its shape matters', (tester) async {
     final line = 'word ' * 30;
     await pump(tester, '<pre>$line</pre>');
