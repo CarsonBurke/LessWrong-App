@@ -11,9 +11,9 @@ import 'package:lesswrong_app/content/widgets/embed_view.dart';
 import 'package:lesswrong_app/content/widgets/flow_text.dart';
 import 'package:lesswrong_app/content/widgets/intrinsic_width_hint.dart';
 import 'package:lesswrong_app/content/widgets/prediction_view.dart';
-import 'package:lesswrong_app/content/widgets/sideways_scroll.dart';
 import 'package:lesswrong_app/l10n/l10n.dart';
 import 'package:lesswrong_app/theme/theme.dart';
+import 'package:lesswrong_app/widgets/sideways_scroll.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Several blocks with paragraph spacing between them. For short content:

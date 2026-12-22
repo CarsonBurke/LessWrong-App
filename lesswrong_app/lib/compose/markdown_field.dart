@@ -7,6 +7,7 @@ import 'package:lesswrong_app/content/widgets/content_block_view.dart';
 import 'package:lesswrong_app/content/widgets/content_view.dart';
 import 'package:lesswrong_app/l10n/l10n.dart';
 import 'package:lesswrong_app/theme/theme.dart';
+import 'package:lesswrong_app/widgets/sideways_scroll.dart';
 import 'package:markdown/markdown.dart' as md;
 import 'package:material_ui/material_ui.dart';
 
@@ -32,8 +33,7 @@ class MarkdownToolbar extends StatelessWidget {
           tooltip: tooltip,
           onPressed: onPressed,
         );
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
+    return SidewaysScroll(
       child: Row(
         children: [
           ValueListenableBuilder(

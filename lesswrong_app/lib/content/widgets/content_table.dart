@@ -3,9 +3,9 @@ import 'package:lesswrong_app/content/widgets/content_block_view.dart';
 import 'package:lesswrong_app/content/widgets/content_scope.dart';
 import 'package:lesswrong_app/content/widgets/flow_text.dart';
 import 'package:lesswrong_app/content/widgets/intrinsic_width_hint.dart';
-import 'package:lesswrong_app/content/widgets/sideways_scroll.dart';
 import 'package:lesswrong_app/content/widgets/table_grid.dart';
 import 'package:lesswrong_app/theme/theme.dart';
+import 'package:lesswrong_app/widgets/sideways_scroll.dart';
 import 'package:material_ui/material_ui.dart' hide TableCell;
 
 /// A table, which scrolls sideways when it cannot be read at the width of the
