@@ -35,6 +35,11 @@ class ContentTheme extends ThemeExtension<ContentTheme> {
         fontSize: size * 0.8,
         height: 1.5,
         color: palette.text,
+        // Code is quoted character for character, and ligatures hide some.
+        fontFeatures: const [
+          FontFeature.disable('liga'),
+          FontFeature.disable('calt'),
+        ],
       ),
       link: palette.accent,
       blockSpacing: preferences.size * 0.95,

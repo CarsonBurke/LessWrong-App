@@ -133,4 +133,19 @@ void main() {
       expect(find.byType(TableGrid), findsNWidgets(2));
     });
   });
+
+  testWidgets('code wraps unless its shape matters', (tester) async {
+    final line = 'word ' * 30;
+    await pump(tester, '<pre>$line</pre>');
+    final code = text('word word');
+    final copy = find.byIcon(Icons.copy_rounded);
+    expect(tester.getSize(code).width, lessThan(width));
+    expect(
+      tester.getRect(copy).bottom,
+      lessThanOrEqualTo(tester.getRect(code).top),
+    );
+    await tester.tap(find.byIcon(Icons.wrap_text_rounded));
+    await tester.pump();
+    expect(tester.getSize(code).width, greaterThan(width));
+  });
 }
