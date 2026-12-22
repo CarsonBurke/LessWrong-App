@@ -54,7 +54,9 @@ dev_dependencies:
   image_picker_platform_interface: ^2.11.2
   mocktail: ^1.0.5
   sqflite_common_ffi: ^2.4.8
+  url_launcher_platform_interface: ^2.3.2
   very_good_analysis: ^10.2.0
+  webview_flutter_platform_interface: ^2.15.1
 
 flutter:
   generate: true

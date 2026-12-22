@@ -46,8 +46,15 @@ Future<void> openLocation(BuildContext context, String location) async {
   }
 }
 
+/// What a link may open. Any other scheme would let whoever wrote the link
+/// start another app, with whatever they like in the address.
+const _schemes = {'https', 'http', 'mailto', 'geo'};
+
 /// Opens [uri] outside the app's own pages.
 Future<void> openInBrowser(BuildContext context, Uri uri) async {
+  if (!_schemes.contains(uri.scheme)) {
+    return context.showMessage(context.l10n.postOpenFailed);
+  }
   // A browser tab on top of the app keeps the reader's place. It is also the
   // only choice for lesswrong.com, whose links would otherwise come straight
   // back here. Other apps get first refusal on addresses like YouTube's.

@@ -24,6 +24,17 @@ class _RestoredStorage extends Fake implements FlutterSecureStorage {
   String? token;
 
   @override
+  Future<void> delete({
+    required String key,
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async => throw PlatformException(code: 'KeyStoreException');
+
+  @override
   Future<String?> read({
     required String key,
     AppleOptions? iOptions,
@@ -57,6 +68,7 @@ void main() {
 
   late SharedPreferences preferences;
   late DocumentCache cache;
+  late SearchHistoryStore searches;
   late LessWrongApi api;
   late AuthRepository auth;
   late AuthCubit cubit;
@@ -85,7 +97,9 @@ void main() {
     FlutterSecureStorage.setMockInitialValues({});
     SharedPreferences.setMockInitialValues({});
     preferences = await SharedPreferences.getInstance();
-    cache = DocumentCache(await openTestDatabase());
+    final database = await openTestDatabase();
+    cache = DocumentCache(database);
+    searches = SearchHistoryStore(database);
     api = LessWrongApi(
       client: MockClient((request) async {
         if (!isOnline) throw http.ClientException('offline');
@@ -148,6 +162,7 @@ void main() {
     auth = AuthRepository(
       api: api,
       cache: cache,
+      searches: searches,
       secureStorage: const FlutterSecureStorage(),
       preferences: preferences,
       webSession: webSession,
@@ -172,6 +187,7 @@ void main() {
     auth = AuthRepository(
       api: api,
       cache: cache,
+      searches: searches,
       secureStorage: storage,
       preferences: preferences,
       webSession: webSession,
@@ -180,6 +196,11 @@ void main() {
     await auth.signIn('me', 'password');
     expect((await auth.restore())!.id, 'me');
     expect(storage.token, 'secret');
+
+    // What the keystore will not let go of is of no use without the account.
+    await auth.signOut();
+    expect(api.token, isNull);
+    expect(await auth.restore(), isNull);
   });
 
   test('says so when no link for a new password was sent', () async {
@@ -194,11 +215,13 @@ void main() {
   test('signing out leaves nothing private on the device', () async {
     await cubit.signIn('me', 'password');
     await cache.write('inbox', {'private': true});
+    await searches.add('something private');
     isOnline = false;
     await cubit.signOut();
     expect(cubit.state.isSignedIn, isFalse);
     expect(api.token, isNull);
     expect(await cache.read('inbox'), isNull);
+    expect(await searches.recent(), isEmpty);
     expect(await auth.restore(), isNull);
     expect(preferences.getKeys(), isEmpty);
   });

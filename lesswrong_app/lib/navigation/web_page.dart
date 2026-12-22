@@ -31,6 +31,13 @@ class _WebPageState extends State<WebPage> {
     unawaited(_start());
   }
 
+  @override
+  void dispose() {
+    // Other web views, such as embeds, share its cookies.
+    unawaited(getIt<WebSession>().clear());
+    super.dispose();
+  }
+
   Future<void> _start() async {
     // The session only ever goes to the server it came from.
     final token = getIt<LessWrongApi>().token;

@@ -33,7 +33,8 @@ List<SheetAction> postActions(BuildContext context, Post post) {
   final isRead = interactions.state.isRead(post.id, original: post.isRead);
   final author = post.author;
   return [
-    savedAction(context, post),
+    // Saved posts stay when somebody signs out.
+    if (!post.isDraft) savedAction(context, post),
     if (isSignedIn) bookmarkAction(context, post),
     SheetAction(
       icon: Icons.share_outlined,

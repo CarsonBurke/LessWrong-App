@@ -18,6 +18,7 @@ class AuthRepository {
   AuthRepository({
     required this._api,
     required this._cache,
+    required this._searches,
     required this._secureStorage,
     required this._preferences,
     required this._webSession,
@@ -27,6 +28,9 @@ class AuthRepository {
   /// default would delete everything.
   static const secureStorage = FlutterSecureStorage(
     aOptions: AndroidOptions(resetOnError: false),
+    iOptions: IOSOptions(
+      accessibility: KeychainAccessibility.unlocked_this_device,
+    ),
   );
 
   static const _tokenKey = 'loginToken';
@@ -34,6 +38,7 @@ class AuthRepository {
 
   final LessWrongApi _api;
   final DocumentCache _cache;
+  final SearchHistoryStore _searches;
   final FlutterSecureStorage _secureStorage;
   final SharedPreferences _preferences;
   final WebSession _webSession;
@@ -168,10 +173,20 @@ mutation ResetPassword($email: String) { resetPassword(email: $email) }''',
   Future<void> forget() async {
     _api.token = null;
     await Future.wait([
-      _secureStorage.delete(key: _tokenKey),
+      _forgetToken(),
       _preferences.remove(_userKey),
       _cache.clear(),
+      _searches.clear(),
       _webSession.clear(),
     ]);
+  }
+
+  Future<void> _forgetToken() async {
+    try {
+      await _secureStorage.delete(key: _tokenKey);
+    } on PlatformException {
+      // The keystore is out of order. Without the account that went with it,
+      // what is left is never read again, and the server ends the session.
+    }
   }
 }

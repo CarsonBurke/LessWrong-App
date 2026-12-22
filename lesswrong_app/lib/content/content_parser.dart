@@ -4,6 +4,7 @@ import 'dart:isolate';
 
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html;
+import 'package:lesswrong_app/api/api_config.dart';
 import 'package:lesswrong_app/content/model/content_document.dart';
 
 /// Turns LessWrong's HTML into a [ContentDocument].
@@ -264,7 +265,7 @@ class _Parser {
             ? const []
             : [
                 EmbedBlock(
-                  _absolute(url),
+                  ApiConfig.mediaUrl(url),
                   title: element.attributes['title'] ?? '',
                 ),
               ];
@@ -347,13 +348,13 @@ class _Parser {
       if (table != null) return () => [table];
     }
     if (element.attributes['data-oembed-url'] case final url?) {
-      return () => [EmbedBlock(_absolute(url))];
+      return () => [EmbedBlock(ApiConfig.mediaUrl(url))];
     }
     // Interactive widgets the app cannot draw identify themselves by a data
     // attribute holding the address.
     if (element.attributes['data-href'] case final url?
         when element.text.trim().isEmpty) {
-      return () => [EmbedBlock(_absolute(url))];
+      return () => [EmbedBlock(ApiConfig.mediaUrl(url))];
     }
     return null;
   }
@@ -467,7 +468,7 @@ class _Parser {
     final width = double.tryParse(image.attributes['width'] ?? '');
     final height = double.tryParse(image.attributes['height'] ?? '');
     return ImageBlock(
-      _absolute(url),
+      ApiConfig.mediaUrl(url),
       alt: image.attributes['alt'] ?? '',
       caption: caption,
       widthFactor: widthFactor ?? _widthFactor(image),
@@ -980,15 +981,6 @@ class _Parser {
   static String? _attribute(dom.Element? element, String name) {
     final value = element?.attributes[name]?.trim();
     return value == null || value.isEmpty ? null : value;
-  }
-
-  static String _absolute(String url) {
-    if (url.startsWith('//')) return 'https:$url';
-    if (url.startsWith('/')) return 'https://www.lesswrong.com$url';
-    // Mixed content from the site's early years; every host in use has long
-    // since moved to TLS, and Android refuses cleartext.
-    if (url.startsWith('http://')) return url.replaceFirst('http', 'https');
-    return url;
   }
 }
 

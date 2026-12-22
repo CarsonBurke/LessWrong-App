@@ -85,6 +85,8 @@ abstract final class NotificationPoller {
       await _system.invokeMethod<void>('cancel');
       final preferences = await SharedPreferences.getInstance();
       await preferences.remove(_seenKey);
+      // What was shown already may be private.
+      await _plugin.cancelAll();
       return;
     }
     await _system.invokeMethod<void>('schedule');

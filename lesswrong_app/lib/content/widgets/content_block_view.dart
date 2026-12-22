@@ -94,6 +94,8 @@ class ContentBlockView extends StatelessWidget {
       ButtonBlock(:final label, :final href) => Center(
         child: FilledButton(
           onPressed: () => ContentScope.of(context).onLinkTap?.call(href),
+          onLongPress: () =>
+              ContentScope.of(context).onLinkLongPress?.call(href),
           child: Text(label),
         ),
       ),

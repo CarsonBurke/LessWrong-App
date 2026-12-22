@@ -94,7 +94,9 @@ class _InteractiveEmbed extends StatelessWidget {
     return _LiveContent(
       title: embed.title,
       origin: uri?.host ?? '',
-      load: uri == null ? null : (controller) => controller.loadRequest(uri),
+      load: uri == null || !uri.isScheme('https')
+          ? null
+          : (controller) => controller.loadRequest(uri),
       onOpen: () => ContentScope.of(context).onLinkTap?.call(embed.url),
     );
   }
@@ -132,6 +134,7 @@ $html''';
     final palette = ContentScope.of(context).theme.palette;
     return _LiveContent(
       title: widget.title,
+      home: Uri.parse('about:blank'),
       load: (controller) async {
         final html = await getIt<PostsRepository>().fetchWidget(widget.id);
         // Without an address of its own, it can reach nobody's cookies.
@@ -147,6 +150,7 @@ class _LiveContent extends StatefulWidget {
     required this.title,
     required this.load,
     this.origin = '',
+    this.home,
     this.onOpen,
   });
 
@@ -154,6 +158,9 @@ class _LiveContent extends StatefulWidget {
 
   /// Whose it is, if not the author's.
   final String origin;
+
+  /// Where it stays. `null` for wherever loading it leads.
+  final Uri? home;
   final Future<void> Function(WebViewController controller)? load;
 
   /// Opens it outside the app.
@@ -172,11 +179,38 @@ class _LiveContentState extends State<_LiveContent>
   @override
   bool get wantKeepAlive => _controller != null;
 
+  late Uri? _home = widget.home;
+  DateTime _touchedAt = DateTime(0);
+
+  /// Keeps it to its own site, as nothing would show that it had left. A link
+  /// the reader follows opens outside the post; anything else is refused.
+  NavigationDecision _onNavigation(NavigationRequest request) {
+    final home = _home;
+    final uri = Uri.tryParse(request.url);
+    if (!request.isMainFrame ||
+        home == null ||
+        (uri != null && uri.scheme == home.scheme && uri.host == home.host)) {
+      return NavigationDecision.navigate;
+    }
+    final isFollowed =
+        DateTime.now().difference(_touchedAt) < const Duration(seconds: 2);
+    if (isFollowed && mounted) {
+      ContentScope.of(context).onLinkTap?.call(request.url);
+    }
+    return NavigationDecision.prevent;
+  }
+
   Future<void> _load() async {
     final controller = WebViewController();
     setState(() => _isLoading = true);
     try {
       await controller.setJavaScriptMode(JavaScriptMode.unrestricted);
+      await controller.setNavigationDelegate(
+        NavigationDelegate(
+          onNavigationRequest: _onNavigation,
+          onPageFinished: (url) => _home ??= Uri.tryParse(url),
+        ),
+      );
       await widget.load!(controller);
       if (!mounted) return;
       setState(() => _controller = controller);
@@ -197,18 +231,21 @@ class _LiveContentState extends State<_LiveContent>
         borderRadius: BorderRadius.circular(AppSpacing.radius),
         child: SizedBox(
           height: 420,
-          child: WebViewWidget(
-            controller: controller,
-            // Sideways drags and taps go to the embed; vertical ones keep
-            // scrolling the page, so nobody gets stuck.
-            gestureRecognizers: const {
-              Factory<OneSequenceGestureRecognizer>(
-                HorizontalDragGestureRecognizer.new,
-              ),
-              Factory<OneSequenceGestureRecognizer>(
-                TapGestureRecognizer.new,
-              ),
-            },
+          child: Listener(
+            onPointerUp: (_) => _touchedAt = DateTime.now(),
+            child: WebViewWidget(
+              controller: controller,
+              // Sideways drags and taps go to the embed; vertical ones keep
+              // scrolling the page, so nobody gets stuck.
+              gestureRecognizers: const {
+                Factory<OneSequenceGestureRecognizer>(
+                  HorizontalDragGestureRecognizer.new,
+                ),
+                Factory<OneSequenceGestureRecognizer>(
+                  TapGestureRecognizer.new,
+                ),
+              },
+            ),
           ),
         ),
       );

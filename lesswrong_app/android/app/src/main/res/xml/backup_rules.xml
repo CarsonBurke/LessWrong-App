@@ -7,4 +7,8 @@
     <exclude domain="sharedpref" path="FlutterSecureStorageConfiguration:FlutterSecureStorage.xml"/>
     <exclude domain="sharedpref" path="FlutterSecureKeyStorage.xml"/>
     <exclude domain="root" path="app_webview"/>
+    <!-- Holds private messages, and there is no asking for encryption. -->
+    <exclude domain="database" path="lesswrong.db"/>
+    <exclude domain="database" path="lesswrong.db-wal"/>
+    <exclude domain="database" path="lesswrong.db-shm"/>
 </full-backup-content>

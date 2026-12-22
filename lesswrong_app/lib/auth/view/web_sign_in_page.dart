@@ -25,10 +25,21 @@ class _WebSignInPageState extends State<WebSignInPage> {
   int _progress = 0;
   bool _isAdopting = false;
 
+  /// Whose page it is. Signing in with GitHub, say, leaves the site.
+  String _host = ApiConfig.baseUri.host;
+
   @override
   void initState() {
     super.initState();
     unawaited(_start());
+  }
+
+  @override
+  void dispose() {
+    // The app has the session now. Other web views, such as embeds, would
+    // share it.
+    unawaited(_session.clear());
+    super.dispose();
   }
 
   Future<void> _start() async {
@@ -42,7 +53,11 @@ class _WebSignInPageState extends State<WebSignInPage> {
         },
         onPageFinished: (_) => _checkSession(),
         // The site signs in with a password without loading another page.
-        onUrlChange: (_) => _checkSession(),
+        onUrlChange: (change) {
+          final host = Uri.tryParse(change.url ?? '')?.host;
+          if (mounted && host != null) setState(() => _host = host);
+          unawaited(_checkSession());
+        },
       ),
     );
     await _controller.loadRequest(ApiConfig.baseUri.resolve('/login'));
@@ -71,7 +86,13 @@ class _WebSignInPageState extends State<WebSignInPage> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: Text(context.l10n.signIn),
+      title: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(context.l10n.signIn),
+          Text(_host, style: Theme.of(context).textTheme.bodySmall),
+        ],
+      ),
       bottom: _progress < 100
           ? PreferredSize(
               preferredSize: const Size.fromHeight(2),
