@@ -40,6 +40,8 @@ void main() {
     '/reviewVoting': '/review',
     '/inbox?conversation=$id': '/inbox/$id',
     '/notifications': '/inbox',
+    '/allPosts?timeframe=daily': '/archive',
+    '/recentdiscussion': '/discuss',
     '/editPost?postId=$id': '/compose/post?id=$id',
     '/search?query=a%20b': '/search?query=a+b',
   };

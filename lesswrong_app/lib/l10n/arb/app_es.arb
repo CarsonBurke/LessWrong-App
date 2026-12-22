@@ -476,5 +476,11 @@
   "voteDownStrong": "Votar muy en contra",
   "voteAgreeStrong": "Muy de acuerdo",
   "voteDisagreeStrong": "Muy en desacuerdo",
-  "karmaOn": "en {title}"
+  "karmaOn": "en {title}",
+  "commentReplyTo": "Respuesta a {name}",
+  "eventYourTime": "{time} donde estás",
+  "settingsLinks": "Abrir aquí los enlaces de LessWrong",
+  "settingsLinksOn": "Los enlaces de otras aplicaciones se abren en esta",
+  "settingsLinksOff": "Elige esta aplicación para ellos en los ajustes del sistema",
+  "settingsVersion": "Versión"
 }

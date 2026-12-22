@@ -153,15 +153,20 @@ class _HomePageState extends State<HomePage> {
     }
 
     return Scaffold(
-      body: IndexedStack(
-        index: feeds.indexOf(selected),
-        children: [
-          for (final feed in feeds)
-            if (_opened.contains(feed) || feed == selected)
-              view(feed)
-            else
-              const SizedBox.shrink(),
-        ],
+      // The bar leaves as one scrolls. Posts should not end up behind the
+      // status bar in its place.
+      body: SafeArea(
+        bottom: false,
+        child: IndexedStack(
+          index: feeds.indexOf(selected),
+          children: [
+            for (final feed in feeds)
+              if (_opened.contains(feed) || feed == selected)
+                view(feed)
+              else
+                const SizedBox.shrink(),
+          ],
+        ),
       ),
     );
   }

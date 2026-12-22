@@ -55,8 +55,22 @@ class CoverCard extends StatelessWidget {
   });
 
   /// Height of a row of these, allowing for larger text.
-  static double rowHeight(BuildContext context) =>
-      104 + MediaQuery.textScalerOf(context).scale(84);
+  static double rowHeight(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final scaler = MediaQuery.textScalerOf(context);
+    return _artworkHeight +
+        _progressHeight +
+        AppSpacing.sm +
+        scaler.heightOf(_titleStyle(text), lines: 2) +
+        scaler.heightOf(text.bodySmall!) +
+        AppSpacing.lg;
+  }
+
+  static const _artworkHeight = 92.0;
+  static const _progressHeight = 3.0;
+
+  static TextStyle _titleStyle(TextTheme text) =>
+      text.titleMedium!.copyWith(fontSize: 16, height: 1.2);
 
   final String title;
   final String subtitle;
@@ -77,15 +91,15 @@ class CoverCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SizedBox(height: 92, child: CoverImage(imageId)),
+              SizedBox(height: _artworkHeight, child: CoverImage(imageId)),
               if (progress > 0)
                 LinearProgressIndicator(
                   value: progress,
-                  minHeight: 3,
+                  minHeight: _progressHeight,
                   backgroundColor: theme.colorScheme.outlineVariant,
                 )
               else
-                const SizedBox(height: 3),
+                const SizedBox(height: _progressHeight),
               Padding(
                 padding: const EdgeInsets.fromLTRB(
                   AppSpacing.md,
@@ -100,10 +114,7 @@ class CoverCard extends StatelessWidget {
                       title,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontSize: 16,
-                        height: 1.2,
-                      ),
+                      style: _titleStyle(theme.textTheme),
                     ),
                     if (subtitle.isNotEmpty)
                       Text(

@@ -1,11 +1,12 @@
 import 'dart:math' as math;
 
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lesswrong_app/comment/comment_actions.dart';
 import 'package:lesswrong_app/comment/cubit/comment_thread_cubit.dart';
 import 'package:lesswrong_app/comment/widgets/comment_body.dart';
 import 'package:lesswrong_app/comment/widgets/comment_meta.dart';
+import 'package:lesswrong_app/content/content_parser.dart';
+import 'package:lesswrong_app/injection.dart';
 import 'package:lesswrong_app/l10n/l10n.dart';
 import 'package:lesswrong_app/models/models.dart';
 import 'package:lesswrong_app/repositories/votes_repository.dart';
@@ -194,14 +195,6 @@ class _Header extends StatelessWidget {
                     ),
                   ),
                   if (entry.isCollapsed) ...[
-                    KarmaCount(
-                      context.select<InteractionsCubit, Votes>(
-                        (cubit) => cubit.state.votesOf(
-                          entry.comment.id,
-                          entry.comment.votes,
-                        ),
-                      ),
-                    ),
                     if (entry.hiddenCount > 0)
                       Padding(
                         padding: const EdgeInsets.only(left: AppSpacing.sm),
@@ -220,11 +213,31 @@ class _Header extends StatelessWidget {
                   ],
                 ],
               ),
+              if (entry.isCollapsed && !entry.comment.isDeleted)
+                Text(
+                  _beginningOf(entry.comment),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall,
+                ),
             ],
           ),
         ),
       ),
     );
+  }
+
+  /// Enough of a comment to fill a line. It was parsed to be shown in full,
+  /// or will be.
+  static String _beginningOf(Comment comment) {
+    final text = StringBuffer();
+    for (final (:flow, block: _)
+        in getIt<ContentCache>().parse(comment.html).flows) {
+      if (text.length > 160) break;
+      text.write('${flow.plainText} ');
+    }
+    // A formula leaves a placeholder.
+    return '$text'.replaceAll('\uFFFC', '').trim();
   }
 }
 
@@ -241,27 +254,49 @@ class CommentFooter extends StatelessWidget {
   final ValueChanged<Comment> onChanged;
   final bool canReply;
 
+  /// What all of the buttons need at full size, with scores in the thousands.
+  static const _fullWidth = 376.0;
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) => constraints.maxWidth < _fullWidth
+        // Deep in a thread, slightly smaller buttons still fit on one line.
+        ? IconButtonTheme(
+            data: IconButtonThemeData(
+              style: IconButton.styleFrom(
+                minimumSize: const Size.square(40),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+            ),
+            child: _buttons(context, voteSize: 34, spacing: 0),
+          )
+        : _buttons(context, voteSize: 38, spacing: AppSpacing.sm),
+  );
+
+  Widget _buttons(
+    BuildContext context, {
+    required double voteSize,
+    required double spacing,
+  }) {
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.only(right: AppSpacing.sm),
+      padding: EdgeInsets.only(right: spacing),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Deep in a thread, or with large text, one line may not be enough.
+          // With large text, one line may not be enough.
           Wrap(
             alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Wrap(
-                spacing: AppSpacing.sm,
+                spacing: spacing,
                 children: [
                   VoteControl(
                     kind: DocumentKind.comment,
                     id: comment.id,
                     votes: comment.votes,
-                    size: 38,
+                    size: voteSize,
                   ),
                   if (comment.votes.hasAgreementAxis)
                     VoteControl(
@@ -269,7 +304,7 @@ class CommentFooter extends StatelessWidget {
                       id: comment.id,
                       votes: comment.votes,
                       axis: VoteAxis.agreement,
-                      size: 38,
+                      size: voteSize,
                     ),
                 ],
               ),

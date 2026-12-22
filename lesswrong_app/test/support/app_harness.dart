@@ -59,6 +59,7 @@ extension AppHarness on WidgetTester {
       const MethodChannel('plugins.flutter.io/path_provider'),
       (_) async => directory.path,
     );
+    connectivity(const ['wifi']);
     await runAsync(_serveImages);
     PackageInfo.setMockInitialValues(
       appName: 'LessWrong',
@@ -84,6 +85,24 @@ extension AppHarness on WidgetTester {
     });
     await pumpWidget(App(initialUser: isSignedIn ? testUser : null));
     await settle();
+  }
+
+  /// Has the device be connected in the ways given by [now], and then in those
+  /// that arrive on [changes].
+  void connectivity(List<String> now, {Stream<List<String>>? changes}) {
+    binding.defaultBinaryMessenger
+      ..setMockMethodCallHandler(
+        const MethodChannel('dev.fluttercommunity.plus/connectivity'),
+        (_) async => now,
+      )
+      ..setMockStreamHandler(
+        const EventChannel('dev.fluttercommunity.plus/connectivity_status'),
+        MockStreamHandler.inline(
+          onListen: (_, events) {
+            changes?.listen(events.success);
+          },
+        ),
+      );
   }
 
   /// Answers every download with a picture. The test binding would refuse them.

@@ -258,6 +258,8 @@ class _SearchPageState extends State<SearchPage> {
                 // Among mixed results it needs saying what each one is.
                 showKind: _index == null,
                 onTap: () {
+                  // Or the keyboard would be back along with this page.
+                  FocusManager.instance.primaryFocus?.unfocus();
                   unawaited(_remember());
                   unawaited(context.push(hit.location));
                 },
@@ -320,6 +322,8 @@ class _Filters extends StatelessWidget {
                   : Theme.of(context).colorScheme.primary,
             ),
             initialValue: sort,
+            // The keyboard would come back when the menu closes.
+            onOpened: () => FocusManager.instance.primaryFocus?.unfocus(),
             onSelected: onSortChanged,
             itemBuilder: (_) => [
               for (final option in SearchSort.values)

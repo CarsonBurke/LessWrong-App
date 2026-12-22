@@ -1,6 +1,7 @@
 export 'action_sheet.dart';
 export 'app_empty_view.dart';
 export 'app_error_view.dart';
+export 'back_clears_selection.dart';
 export 'branded_progress_indicator.dart';
 export 'choice_bar.dart';
 export 'comment_count.dart';
@@ -12,6 +13,7 @@ export 'paged_view.dart';
 export 'readable_width.dart';
 export 'refresh_view.dart';
 export 'resource_view.dart';
+export 'retry_when_online.dart';
 export 'scrolled_title.dart';
 export 'section_header.dart';
 export 'skeleton.dart';

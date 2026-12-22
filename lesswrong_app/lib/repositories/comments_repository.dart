@@ -326,10 +326,10 @@ query UserComments($selector: CommentSelector, $limit: Int, $offset: Int) {
     fragments: Comment.withPostFragments,
     variables: {
       'selector': {
-        'profileComments': {
+        // Among the comments, quick takes come with all replies to them.
+        quickTakesOnly ? 'topShortform' : 'profileComments': {
           'userId': userId,
           'sortBy': topFirst ? 'top' : 'new',
-          if (quickTakesOnly) 'shortform': true,
         },
       },
       'limit': limit,
@@ -385,16 +385,16 @@ query RecentDiscussion($limit: Int, $cutoff: Date, $offset: Int) {
       type
       postCommented {
         ...PostList
-        recentComments(commentsLimit: 4) { ...CommentFields }
+        recentComments(commentsLimit: 4) { ...CommentReplying }
       }
       shortformCommented {
         ...PostList
-        recentComments(commentsLimit: 4) { ...CommentFields }
+        recentComments(commentsLimit: 4) { ...CommentReplying }
       }
     }
   }
 }''',
-    fragments: {...Post.listFragments, ...Comment.fragments},
+    fragments: {...Post.listFragments, ...Comment.replyingFragments},
     variables: {
       'limit': limit,
       'cutoff': after?.cutoff,
@@ -440,12 +440,12 @@ query Following($limit: Int, $cutoff: Date, $offset: Int) {
       feedCommentThread {
         _id
         post { ...PostList }
-        comments { ...CommentFields }
+        comments { ...CommentReplying }
       }
     }
   }
 }''',
-        fragments: {...Post.listFragments, ...Comment.fragments},
+        fragments: {...Post.listFragments, ...Comment.replyingFragments},
         variables: {
           'limit': limit,
           'cutoff': after?.cutoff,

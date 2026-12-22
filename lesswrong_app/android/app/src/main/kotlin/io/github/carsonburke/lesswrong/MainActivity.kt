@@ -37,6 +37,7 @@ class MainActivity : AudioServiceActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         NotificationCheck.register(flutterEngine.dartExecutor, applicationContext)
+        LinkHandling.register(flutterEngine.dartExecutor, applicationContext)
     }
 
     override fun getInitialRoute(): String? = launchLink ?: super.getInitialRoute()

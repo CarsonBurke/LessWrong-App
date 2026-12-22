@@ -982,5 +982,25 @@
         "type": "String"
       }
     }
-  }
+  },
+  "commentReplyTo": "Reply to {name}",
+  "@commentReplyTo": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "eventYourTime": "{time} where you are",
+  "@eventYourTime": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsLinks": "Open LessWrong links here",
+  "settingsLinksOn": "Links from other apps open in this one",
+  "settingsLinksOff": "Choose this app for them in the system settings",
+  "settingsVersion": "Version"
 }

@@ -8,6 +8,7 @@ import 'package:lesswrong_app/models/models.dart';
 import 'package:lesswrong_app/repositories/votes_repository.dart';
 import 'package:lesswrong_app/theme/theme.dart';
 import 'package:lesswrong_app/voting/voting.dart';
+import 'package:lesswrong_app/widgets/back_clears_selection.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// A comment's text, with the passages people reacted to underlined.
@@ -75,7 +76,7 @@ class CommentBody extends StatelessWidget {
                 quote: text,
               )
             : null,
-        child: body,
+        child: BackClearsSelection(child: body),
       );
     }
     if (!comment.isRetracted) return body;

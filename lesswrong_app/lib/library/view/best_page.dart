@@ -89,9 +89,8 @@ class _BestPageState extends State<BestPage> {
               sliver: SliverGrid.builder(
                 gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
                   // Larger text needs larger cards.
-                  maxCrossAxisExtent: MediaQuery.textScalerOf(
-                    context,
-                  ).scale(240),
+                  maxCrossAxisExtent:
+                      15 * MediaQuery.textScalerOf(context).scale(16),
                   mainAxisSpacing: AppSpacing.md,
                   crossAxisSpacing: AppSpacing.md,
                   childAspectRatio: 0.82,

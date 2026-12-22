@@ -11,6 +11,8 @@ class EventInfo extends Equatable {
   const EventInfo({
     this.startTime,
     this.endTime,
+    this.localStartTime,
+    this.localEndTime,
     this.location = '',
     this.isOnline = false,
     this.latitude,
@@ -30,6 +32,8 @@ class EventInfo extends Equatable {
     return EventInfo(
       startTime: json.date('startTime'),
       endTime: json.date('endTime'),
+      localStartTime: json.date('localStartTime')?.toUtc(),
+      localEndTime: json.date('localEndTime')?.toUtc(),
       location: json.string('location'),
       isOnline: json.boolean('onlineEvent'),
       latitude: position?.doubleOrNull('lat'),
@@ -61,6 +65,11 @@ class EventInfo extends Equatable {
 
   final DateTime? startTime;
   final DateTime? endTime;
+
+  /// What the clocks say at the event, by the site stored as though that were
+  /// in UTC. For events to be at in person, if the site knows their place.
+  final DateTime? localStartTime;
+  final DateTime? localEndTime;
   final String location;
   final bool isOnline;
   final double? latitude;
@@ -72,10 +81,22 @@ class EventInfo extends Equatable {
   final String? groupId;
   final String groupName;
 
+  /// Whether [start] and [end] are by the clocks at the event. To attend from
+  /// afar, one needs one's own.
+  bool get isInPlaceTime =>
+      !isOnline &&
+      localStartTime != null &&
+      (endTime == null || localEndTime != null);
+
+  DateTime? get start => isInPlaceTime ? localStartTime : startTime;
+  DateTime? get end => isInPlaceTime ? localEndTime : endTime;
+
   @override
   List<Object?> get props => [
     startTime,
     endTime,
+    localStartTime,
+    localEndTime,
     location,
     isOnline,
     latitude,
@@ -250,7 +271,7 @@ fragment PostList on Post {
   isBookmarked curatedDate frontpageDate question isEvent shortform debate draft
   hideAuthor commentsLocked lastVisitedAt lastCommentedAt votingSystem
   ${Votes.fields}
-  startTime endTime location onlineEvent
+  startTime endTime localStartTime localEndTime location onlineEvent
   user { ...UserBrief }
   coauthors { ...UserBrief }
   tags { _id name slug core }

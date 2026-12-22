@@ -15,6 +15,7 @@ class Comment extends Equatable {
     this.postedAt,
     this.editedAt,
     this.author,
+    this.replyingTo,
     this.html = '',
     this.votes = const Votes(),
     this.replyCount = 0,
@@ -37,6 +38,7 @@ class Comment extends Equatable {
   factory Comment.fromJson(Json json) {
     final author = json.object('user');
     final post = json.object('post');
+    final parent = json.object('parentComment');
     return Comment(
       id: json.string('_id'),
       postId: json.stringOrNull('postId'),
@@ -48,6 +50,9 @@ class Comment extends Equatable {
       author: author == null || json.boolean('hideAuthor')
           ? null
           : UserBrief.fromJson(author),
+      replyingTo: parent == null || parent.boolean('hideAuthor')
+          ? null
+          : parent.object('user')?.stringOrNull('displayName'),
       html: json.object('contents')?.string('html') ?? '',
       votes: Votes.fromJson(json),
       replyCount: json.integer('descendentCount'),
@@ -106,6 +111,18 @@ promotedByUser { _id displayName } reviewingForReview
     'fragment CommentFields on Comment { $fields }',
   };
 
+  /// Everything `...CommentReplying` needs in a document. Also says who is
+  /// answered, for where a comment is seen apart from its thread.
+  static const Set<String> replyingFragments = {
+    UserBrief.fragment,
+    '''
+fragment CommentReplying on Comment {
+  $fields
+  parentComment { _id hideAuthor user { _id displayName } }
+}
+''',
+  };
+
   /// Everything `...CommentWithPost` needs in a document. Also names the post,
   /// for lists that mix comments from many posts.
   static const Set<String> withPostFragments = {
@@ -127,6 +144,9 @@ fragment CommentWithPost on Comment {
   final DateTime? postedAt;
   final DateTime? editedAt;
   final UserBrief? author;
+
+  /// Who wrote the comment this answers, where that was asked for.
+  final String? replyingTo;
   final String html;
   final Votes votes;
   final int replyCount;
@@ -176,6 +196,7 @@ fragment CommentWithPost on Comment {
     postedAt: postedAt,
     editedAt: editedAt ?? this.editedAt,
     author: author,
+    replyingTo: replyingTo,
     html: html ?? this.html,
     votes: votes,
     replyCount: replyCount,
@@ -205,6 +226,7 @@ fragment CommentWithPost on Comment {
     postedAt,
     editedAt,
     author,
+    replyingTo,
     html,
     votes,
     replyCount,
