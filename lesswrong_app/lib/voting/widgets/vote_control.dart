@@ -53,7 +53,12 @@ class VoteControl extends StatelessWidget {
       children: [
         _VoteButton(
           icon: _icon(isUp: false, isStrong: mine == VoteStrength.bigDownvote),
-          label: axis == VoteAxis.karma ? l10n.voteDown : l10n.voteDisagree,
+          label: switch ((axis, mine)) {
+            (VoteAxis.karma, VoteStrength.bigDownvote) => l10n.voteDownStrong,
+            (VoteAxis.karma, _) => l10n.voteDown,
+            (_, VoteStrength.bigDownvote) => l10n.voteDisagreeStrong,
+            _ => l10n.voteDisagree,
+          },
           isActive: mine.isDown,
           color: theme.colorScheme.error,
           size: size,
@@ -83,7 +88,12 @@ class VoteControl extends StatelessWidget {
         ),
         _VoteButton(
           icon: _icon(isUp: true, isStrong: mine == VoteStrength.bigUpvote),
-          label: axis == VoteAxis.karma ? l10n.voteUp : l10n.voteAgree,
+          label: switch ((axis, mine)) {
+            (VoteAxis.karma, VoteStrength.bigUpvote) => l10n.voteUpStrong,
+            (VoteAxis.karma, _) => l10n.voteUp,
+            (_, VoteStrength.bigUpvote) => l10n.voteAgreeStrong,
+            _ => l10n.voteAgree,
+          },
           isActive: mine.isUp,
           color: theme.colorScheme.primary,
           size: size,
