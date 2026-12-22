@@ -17,7 +17,13 @@ class NotificationSettingsPage extends StatelessWidget {
     final settings = context.read<SettingsCubit>();
     if (on && !await NotificationPoller.requestPermission()) {
       if (context.mounted) {
-        context.showMessage(context.l10n.notificationsDenied);
+        context.showMessage(
+          context.l10n.notificationsDenied,
+          action: SnackBarAction(
+            label: context.l10n.settings,
+            onPressed: NotificationPoller.openSettings,
+          ),
+        );
       }
       return;
     }

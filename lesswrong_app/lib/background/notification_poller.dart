@@ -78,6 +78,10 @@ abstract final class NotificationPoller {
           ?.requestNotificationsPermission() ??
       false;
 
+  /// Opens the system's page where a refusal can be taken back.
+  static Future<void> openSettings() =>
+      _system.invokeMethod<void>('openSettings');
+
   /// Starts or stops checking. Takes an activity, so the app has to be open.
   static Future<void> schedule({required bool isEnabled}) async {
     if (!isSupported) return;

@@ -1,8 +1,12 @@
 package io.github.carsonburke.lesswrong
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import androidx.concurrent.futures.CallbackToFutureAdapter
 import androidx.concurrent.futures.CallbackToFutureAdapter.Completer
 import androidx.work.Constraints
@@ -88,7 +92,7 @@ class NotificationCheck(context: Context, parameters: WorkerParameters) :
         private const val WORK_NAME = "notification-check"
         private const val FREQUENCY_MINUTES = 30L
 
-        /** Lets the app turn the checks on and off. */
+        /** Lets the app turn the checks on and off, and ask to be let to notify. */
         fun register(messenger: BinaryMessenger, context: Context) {
             val workManager = WorkManager.getInstance(context)
             MethodChannel(messenger, CHANNEL).setMethodCallHandler { call, reply ->
@@ -101,9 +105,27 @@ class NotificationCheck(context: Context, parameters: WorkerParameters) :
                         workManager.cancelUniqueWork(WORK_NAME)
                         reply.success(null)
                     }
+                    "openSettings" -> {
+                        openSettings(context)
+                        reply.success(null)
+                    }
                     else -> reply.notImplemented()
                 }
             }
+        }
+
+        private fun openSettings(context: Context) {
+            val intent =
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                } else {
+                    Intent(
+                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.fromParts("package", context.packageName, null),
+                    )
+                }
+            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
 
         private fun schedule(workManager: WorkManager) {
