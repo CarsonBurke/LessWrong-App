@@ -43,7 +43,6 @@ dependencies:
   super_sliver_list: ^0.4.1
   url_launcher: ^6.3.2
   webview_flutter: ^4.13.0
-  workmanager: ^0.10.10
 
 dev_dependencies:
   bloc_lint: ^0.4.1

@@ -82,9 +82,13 @@ class _AppViewState extends State<_AppView> with WidgetsBindingObserver {
         onOpened: (link) => WidgetsBinding.instance.addPostFrameCallback(
           (_) => _open(ApiConfig.baseUri.resolve(link)),
         ),
-      ).then((_) => _schedulePolling()),
+      ),
     );
-    _onForeground();
+    // The system can start the app without showing it, as when a button on a
+    // headset is pressed. Then there is nobody to keep things current for.
+    if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+      _onForeground();
+    }
     final launchLink = Uri.tryParse(
       PlatformDispatcher.instance.defaultRouteName,
     );
@@ -107,10 +111,10 @@ class _AppViewState extends State<_AppView> with WidgetsBindingObserver {
     _checkInbox();
     _poll?.cancel();
     _poll = Timer.periodic(_pollInterval, (_) => _checkInbox());
+    _schedulePolling();
   }
 
   void _schedulePolling() {
-    if (!mounted) return;
     unawaited(
       NotificationPoller.schedule(
         isEnabled:

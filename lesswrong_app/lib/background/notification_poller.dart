@@ -1,6 +1,7 @@
 import 'dart:io' show Platform;
 import 'dart:ui';
 
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:lesswrong_app/api/api.dart';
@@ -8,15 +9,20 @@ import 'package:lesswrong_app/l10n/l10n.dart';
 import 'package:lesswrong_app/models/models.dart';
 import 'package:lesswrong_app/repositories/repositories.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:workmanager/workmanager.dart';
 
-/// Runs in the background, in an isolate of its own.
+/// Runs in the background, in an engine of its own, which goes away once this
+/// says that it is finished.
 @pragma('vm:entry-point')
-void pollNotifications() => Workmanager().executeTask((_, _) async {
+Future<void> pollNotifications() async {
   WidgetsFlutterBinding.ensureInitialized();
   DartPluginRegistrant.ensureInitialized();
-  return NotificationPoller.poll();
-});
+  var isDone = false;
+  try {
+    isDone = await NotificationPoller.poll();
+  } finally {
+    await NotificationPoller._system.invokeMethod<void>('finish', isDone);
+  }
+}
 
 /// Tells the user about site notifications while the app is closed.
 ///
@@ -24,8 +30,10 @@ void pollNotifications() => Workmanager().executeTask((_, _) async {
 /// so often to ask what is new. Android only: iOS offers no dependable
 /// equivalent.
 abstract final class NotificationPoller {
-  static const _task = 'poll-notifications';
-  static const _frequency = Duration(minutes: 30);
+  /// `NotificationCheck` on the Android side, which does the scheduling.
+  static const _system = MethodChannel(
+    'io.github.carsonburke.lesswrong/notification_check',
+  );
 
   /// When the newest notification already dealt with was made.
   static const _seenKey = 'notificationsSeenUntil';
@@ -45,7 +53,6 @@ abstract final class NotificationPoller {
         if (response.payload case final link?) onOpened(link);
       },
     );
-    await Workmanager().initialize(pollNotifications);
     final launch = await _plugin.getNotificationAppLaunchDetails();
     if (launch != null && launch.didNotificationLaunchApp) {
       if (launch.notificationResponse?.payload case final link?) {
@@ -71,22 +78,16 @@ abstract final class NotificationPoller {
           ?.requestNotificationsPermission() ??
       false;
 
-  /// Starts or stops checking.
+  /// Starts or stops checking. Takes an activity, so the app has to be open.
   static Future<void> schedule({required bool isEnabled}) async {
     if (!isSupported) return;
     if (!isEnabled) {
-      await Workmanager().cancelByUniqueName(_task);
+      await _system.invokeMethod<void>('cancel');
       final preferences = await SharedPreferences.getInstance();
       await preferences.remove(_seenKey);
       return;
     }
-    await Workmanager().registerPeriodicTask(
-      _task,
-      _task,
-      frequency: _frequency,
-      existingWorkPolicy: ExistingPeriodicWorkPolicy.keep,
-      constraints: Constraints(networkType: NetworkType.connected),
-    );
+    await _system.invokeMethod<void>('schedule');
   }
 
   /// Shows what is new. Returns whether the check went through.
