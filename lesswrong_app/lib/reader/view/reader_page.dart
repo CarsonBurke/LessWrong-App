@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -21,6 +22,7 @@ import 'package:lesswrong_app/l10n/l10n.dart';
 import 'package:lesswrong_app/models/models.dart';
 import 'package:lesswrong_app/navigation/open_link.dart';
 import 'package:lesswrong_app/navigation/site_links.dart';
+import 'package:lesswrong_app/reader/reading_progress.dart';
 import 'package:lesswrong_app/reader/widgets/comments_header.dart';
 import 'package:lesswrong_app/reader/widgets/contents_sheet.dart';
 import 'package:lesswrong_app/reader/widgets/find_bar.dart';
@@ -174,6 +176,10 @@ class _ReaderState extends State<_Reader> with WidgetsBindingObserver {
   /// Posts longer than this are parsed on another isolate.
   static const _longPost = 80000;
 
+  /// How far one scrolls before the bars go, or come back. Less would have
+  /// them flicker under an unsteady finger.
+  static const _barTravel = 32.0;
+
   final _scroll = ScrollController();
   final _blocks = ListController();
   final _comments = ListController();
@@ -212,6 +218,15 @@ class _ReaderState extends State<_Reader> with WidgetsBindingObserver {
   /// halfway through should not cost one's place in the text, while reading on
   /// until the comments finishes it.
   bool _hasSkippedText = false;
+
+  /// How far the page moved since it last changed direction.
+  double _travel = 0;
+
+  /// A touch on the text of the post that may turn out to be a tap.
+  PointerDownEvent? _touch;
+
+  /// Lead back to where links within the post were followed from.
+  final List<VoidCallback> _returns = [];
 
   Post? get _post => context.read<ResourceCubit<PostDetail>>().state.data?.post;
 
@@ -356,27 +371,47 @@ class _ReaderState extends State<_Reader> with WidgetsBindingObserver {
     final post = _post;
     if (post == null || _reading == null) return;
     if (_isPositioning || _hasSkippedText) return;
-    final content = _contentSliver;
-    final range = _blocks.isAttached ? _blocks.visibleRange : null;
-    if (content == null) return;
-    var position = ReadingPosition(
-      block: _document?.blocks.length ?? 0,
-      fraction: _progress.value,
+    final document = _document;
+    final top = _contentTop;
+    if (document == null || top == null || !_blocks.isAttached) return;
+    // What is behind the bar is not being read.
+    final barHeight = _areBarsVisible.value ? kToolbarHeight : 0.0;
+    final start = _placeAt(barHeight - top, document);
+    final end = _placeAt(_scroll.position.viewportDimension - top, document);
+    unawaited(
+      getIt<ReadingStore>().savePosition(
+        post.id,
+        ReadingPosition(
+          block: start.block,
+          alignment: start.within,
+          fraction: document.fractionRead(from: start, to: end),
+        ),
+      ),
     );
-    if (range != null) {
-      var above = 0.0;
-      for (var index = 0; index < range.$1; index++) {
-        above += _blocks.extentForIndex(index).$1;
+  }
+
+  /// Where the text begins, from the top of the page.
+  double? get _contentTop {
+    final constraints = _contentSliver?.constraints;
+    if (constraints == null) return null;
+    return constraints.scrollOffset > 0
+        ? -constraints.scrollOffset
+        : constraints.precedingScrollExtent - _scroll.offset;
+  }
+
+  /// The block that is [offset] below the start of the text, and how much of
+  /// it lies above there.
+  PlaceInText _placeAt(double offset, ContentDocument document) {
+    if (offset <= 0) return (block: 0, within: 0);
+    var top = 0.0;
+    for (var block = 0; block < document.blocks.length; block++) {
+      final (extent, _) = _blocks.extentForIndex(block);
+      if (top + extent > offset) {
+        return (block: block, within: (offset - top) / extent);
       }
-      final (extent, _) = _blocks.extentForIndex(range.$1);
-      final hidden = content.constraints.scrollOffset - above;
-      position = ReadingPosition(
-        block: range.$1,
-        alignment: extent <= 0 ? 0 : (hidden / extent).clamp(0, 1),
-        fraction: _progress.value,
-      );
+      top += extent;
     }
-    unawaited(getIt<ReadingStore>().savePosition(post.id, position));
+    return (block: document.blocks.length, within: 0);
   }
 
   RenderSliver? get _contentSliver => _laidOutSliver(_contentKey);
@@ -416,16 +451,7 @@ class _ReaderState extends State<_Reader> with WidgetsBindingObserver {
         !_isInComments.value) {
       _hasSkippedText = false;
     }
-    if (notification is UserScrollNotification) {
-      switch (notification.direction) {
-        case ScrollDirection.reverse when _find == null:
-          _areBarsVisible.value = false;
-        case ScrollDirection.forward:
-          _areBarsVisible.value = true;
-        case _:
-          break;
-      }
-    }
+    if (notification is ScrollUpdateNotification) _onTravel(notification);
     if (notification is ScrollEndNotification) {
       _savePosition();
       if (notification.metrics.extentBefore < kToolbarHeight) {
@@ -435,15 +461,52 @@ class _ReaderState extends State<_Reader> with WidgetsBindingObserver {
     return false;
   }
 
+  /// Puts the bars away while the reader reads on. The page also moves by
+  /// itself, to follow a link or the voice, which should not.
+  void _onTravel(ScrollUpdateNotification notification) {
+    final delta = notification.scrollDelta ?? 0;
+    if (_scroll.position.userScrollDirection == ScrollDirection.idle) return;
+    if (delta.sign != _travel.sign) _travel = 0;
+    _travel += delta;
+    if (_travel < -_barTravel) {
+      _areBarsVisible.value = true;
+    } else if (_travel > _barTravel &&
+        _find == null &&
+        notification.metrics.extentBefore > kToolbarHeight) {
+      _areBarsVisible.value = false;
+    }
+  }
+
+  void _onTouchText(PointerDownEvent event) {
+    // A touch also stops the page, which is all it is for then.
+    if (!_scroll.position.isScrollingNotifier.value) _touch = event;
+  }
+
+  /// Gives back the bars, for a tap on the text.
+  void _onRelease(PointerUpEvent event) {
+    final touch = _touch;
+    _touch = null;
+    if (touch == null || touch.pointer != event.pointer) return;
+    if ((event.position - touch.position).distance < kTouchSlop &&
+        event.timeStamp - touch.timeStamp < kLongPressTimeout) {
+      _areBarsVisible.value = true;
+    }
+  }
+
   // Moving around
 
-  /// Brings a block to the top of the page, scrolled by the fraction [within]
-  /// of its height, or lower down if [margin] is given.
-  void _jumpToBlock(int block, {double within = 0, double margin = 0}) {
+  /// Brings a block to just below the bar, or [margin] below the top of the
+  /// page, scrolled by the fraction [within] of its height.
+  void _jumpToBlock(
+    int block, {
+    double within = 0,
+    double margin = kToolbarHeight,
+  }) {
     if (!_blocks.isAttached) return;
     _isPositioning = false;
     _hasSkippedText = false;
-    _areBarsVisible.value = _find != null;
+    // The margin is there for them, and one may want to go on from here.
+    _areBarsVisible.value = true;
     void jump() => _blocks.jumpToItem(
       index: block,
       scrollController: _scroll,
@@ -463,15 +526,17 @@ class _ReaderState extends State<_Reader> with WidgetsBindingObserver {
     });
   }
 
-  void _jumpToComment(String commentId) {
+  /// Brings a comment to just below the bar, or that and [hidden] further.
+  void _jumpToComment(String commentId, {double hidden = 0}) {
     final index = context.read<CommentThreadCubit>().state.indexOf(commentId);
     if (index < 0 || !_comments.isAttached) return;
     _leaveText();
+    _areBarsVisible.value = true;
     _comments.jumpToItem(
       index: index,
       scrollController: _scroll,
       alignment: 0,
-      rect: _belowBar,
+      rect: _belowBar.translate(0, hidden),
     );
   }
 
@@ -490,13 +555,53 @@ class _ReaderState extends State<_Reader> with WidgetsBindingObserver {
     }
     final block = _document?.blockAt(fragment);
     if (block == null) return false;
-    _jumpToBlock(block, margin: kToolbarHeight);
+    _jumpToBlock(block);
     return true;
+  }
+
+  /// Follows a link within the post, such that Back undoes it.
+  bool _follow(bool Function() move) {
+    final goBack = _wayBack();
+    final hasMoved = move();
+    if (hasMoved) setState(() => _returns.add(goBack));
+    return hasMoved;
+  }
+
+  /// Leads back to what is now at the top of the page. That is remembered by
+  /// what it is: the distance to it changes as more of the page is laid out.
+  VoidCallback _wayBack() {
+    final document = _document;
+    final top = _contentTop;
+    final offset = _scroll.offset;
+    if (document != null && top != null && top < kToolbarHeight) {
+      final place = _placeAt(kToolbarHeight - top, document);
+      if (place.block < document.blocks.length) {
+        return () => _jumpToBlock(place.block, within: place.within);
+      }
+    }
+    final entries = context.read<CommentThreadCubit>().state.entries;
+    final (index, hidden) = _commentAtTop(entries.length);
+    if (index >= 0 && index < entries.length) {
+      if (entries[index] case ThreadComment(:final comment)) {
+        return () => _jumpToComment(comment.id, hidden: hidden);
+      }
+    }
+    return () => _scroll.jumpTo(
+      offset.clamp(0, _scroll.position.maxScrollExtent),
+    );
+  }
+
+  void _onBack() {
+    if (BackClearsSelection.isPending(context)) return;
+    if (_find != null) return _stopFind();
+    if (_returns.isEmpty) return;
+    final goBack = _returns.removeLast();
+    setState(goBack);
   }
 
   /// Links to other places in this post move the page, rather than opening the
   /// post again on top of itself.
-  bool _followWithin(String href) {
+  bool _goWithin(String href) {
     final uri = Uri.tryParse(href);
     final location = uri == null
         ? null
@@ -621,14 +726,11 @@ class _ReaderState extends State<_Reader> with WidgetsBindingObserver {
 
   /// Turns the page once the voice nears the end of it.
   void _keepInView(SpokenSentence sentence) {
-    final content = _contentSliver;
     final document = _document;
-    if (content == null || document == null || !_blocks.isAttached) return;
+    final start = _contentTop;
+    if (start == null || document == null || !_blocks.isAttached) return;
     if (sentence.block >= document.blocks.length) return;
-    var top = -content.constraints.scrollOffset;
-    if (top == 0) {
-      top = content.constraints.precedingScrollExtent - _scroll.offset;
-    }
+    var top = start;
     for (var index = 0; index < sentence.block; index++) {
       top += _blocks.extentForIndex(index).$1;
     }
@@ -648,7 +750,7 @@ class _ReaderState extends State<_Reader> with WidgetsBindingObserver {
     );
   }
 
-  void _follow() {
+  void _followVoice() {
     _isFollowing.value = true;
     final sentence = context.read<ListeningCubit>().state.voice.sentence;
     if (sentence?.flow != null) _keepInView(sentence!);
@@ -930,9 +1032,9 @@ class _ReaderState extends State<_Reader> with WidgetsBindingObserver {
 
     final document = detail == null ? null : _document;
     return PopScope(
-      canPop: _find == null,
+      canPop: _find == null && _returns.isEmpty,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _stopFind();
+        if (!didPop) _onBack();
       },
       child: Scaffold(
         // The text goes on behind the bar, which comes and goes.
@@ -959,6 +1061,7 @@ class _ReaderState extends State<_Reader> with WidgetsBindingObserver {
               child: Listener(
                 // From here on the reader decides where the page goes.
                 onPointerDown: (_) => _isPositioning = false,
+                onPointerUp: _onRelease,
                 child: NotificationListener<ScrollNotification>(
                   onNotification: _onNotification,
                   child: RefreshView(
@@ -987,7 +1090,7 @@ class _ReaderState extends State<_Reader> with WidgetsBindingObserver {
               onMore: detail == null ? null : () => _showMore(detail),
             ),
             if (_find == null)
-              _FollowButton(_isFollowing, widget.postId, _follow),
+              _FollowButton(_isFollowing, widget.postId, _followVoice),
           ],
         ),
       ),
@@ -1055,7 +1158,10 @@ class _ReaderState extends State<_Reader> with WidgetsBindingObserver {
                               ContentTheme.of(context).blockSpacing,
                             ),
                     ),
-                    child: ContentBlockView(block),
+                    child: Listener(
+                      onPointerDown: _onTouchText,
+                      child: ContentBlockView(block),
+                    ),
                   );
                 },
               ),
@@ -1127,9 +1233,12 @@ class _ReaderState extends State<_Reader> with WidgetsBindingObserver {
         theme: ContentTheme.of(context),
         highlights: _highlights,
         onHighlightTap: (highlight) => _onHighlightTap(detail, highlight),
-        onAnchorTap: (block) => _jumpToBlock(block, margin: kToolbarHeight),
-        onLinkTap: _followWithin,
-        child: view,
+        onAnchorTap: (block) => _follow(() {
+          _jumpToBlock(block);
+          return true;
+        }),
+        onLinkTap: (href) => _follow(() => _goWithin(href)),
+        child: BackClearsSelection(child: view),
       ),
     );
   }

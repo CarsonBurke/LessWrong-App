@@ -1,6 +1,7 @@
 export 'action_sheet.dart';
 export 'app_empty_view.dart';
 export 'app_error_view.dart';
+export 'back_clears_selection.dart';
 export 'branded_progress_indicator.dart';
 export 'choice_bar.dart';
 export 'comment_count.dart';

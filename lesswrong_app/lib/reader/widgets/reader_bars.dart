@@ -279,16 +279,11 @@ class ReaderBottomBar extends StatelessWidget {
               if (post.commentsLocked)
                 const SizedBox.shrink()
               else
-                Flexible(
-                  child: TextButton.icon(
-                    icon: const Icon(Icons.edit_outlined, size: 20),
-                    label: Text(
-                      l10n.commentsAdd,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    onPressed: onWrite,
-                  ),
+                // In words, it would repeat what the comments begin with.
+                IconButton(
+                  tooltip: l10n.commentsAdd,
+                  icon: const Icon(Icons.edit_outlined),
+                  onPressed: onWrite,
                 ),
               if (newCount > 0)
                 Flexible(
