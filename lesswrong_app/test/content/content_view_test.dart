@@ -4,6 +4,7 @@ import 'package:lesswrong_app/content/content_highlight.dart';
 import 'package:lesswrong_app/content/content_parser.dart';
 import 'package:lesswrong_app/content/widgets/content_block_view.dart';
 import 'package:lesswrong_app/content/widgets/content_scope.dart';
+import 'package:lesswrong_app/content/widgets/margin_lines.dart';
 import 'package:lesswrong_app/content/widgets/table_grid.dart';
 import 'package:lesswrong_app/l10n/l10n.dart';
 import 'package:lesswrong_app/theme/theme.dart';
@@ -132,6 +133,94 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.byType(TableGrid), findsNWidgets(2));
     });
+  });
+
+  testWidgets('footnotes and brackets stay with their words', (tester) async {
+    const html =
+        'aaaa bbbb cccc dddd eeee ffff<span class="footnote-reference">'
+        '<a href="#fnx">[12]</a></span>, gggg hhhh '
+        r'(<span class="math-tex">\(x\)</span>), iiii jjjj';
+    // Whatever the width, no line may start with the mark, comma or bracket.
+    double lineOf(String part) {
+      final box = tester.renderObject<RenderBox>(text(part).last);
+      return box.localToGlobal(Offset(0, box.size.height)).dy;
+    }
+
+    for (var width = 90.0; width < 420; width += 9) {
+      await pump(tester, '<p>$html</p>', width: width);
+      final word = tester.renderObject<RenderParagraph>(text('ffff').last);
+      expect(word.text.toPlainText(), 'ffff\uFFFC,');
+      expect(
+        (word.text as TextSpan).children!.single.style,
+        (tester.renderObject<RenderParagraph>(text('aaaa')).text as TextSpan)
+            .children!
+            .single
+            .style,
+      );
+      expect(
+        word.size.height,
+        lessThan(2 * word.preferredLineHeight),
+        reason: 'one line at $width',
+      );
+      expect(text('(').last, isNot(text('ffff').last));
+      expect(lineOf('('), greaterThanOrEqualTo(lineOf('ffff')));
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets('long formulas may still break', (tester) async {
+    const sum = 'a_1 + a_2 + a_3 + a_4 + a_5 + a_6 + a_7 + a_8 + a_9';
+    await pump(
+      tester,
+      '<p>Say (<span class="math-tex">\\($sum = $sum\\)</span>), then.</p>',
+      width: 200,
+    );
+    expect(tester.takeException(), isNull);
+    expect(
+      tester.getSize(text('Say')).height,
+      greaterThan(60),
+    );
+  });
+
+  testWidgets('glued words are copied like any others', (tester) async {
+    await pump(tester, '<p>Water is H<sub>2</sub>O, mostly.</p>');
+    await tester.pump();
+    tester
+        .state<SelectionAreaState>(find.byType(SelectionArea))
+        .selectableRegion
+        .selectAll();
+    await tester.pump();
+    final copied = selected?.plainText;
+    expect(copied, contains('H2O, mostly.'));
+  });
+
+  testWidgets('reactions are marked in the margin and can be tapped', (
+    tester,
+  ) async {
+    final tapped = <String?>[];
+    await pump(
+      tester,
+      '<p>One<sup>2</sup> two three four.</p><p>Five.</p>',
+      highlights: (searcher) =>
+          searcher.findQuote('three', HighlightKind.reaction),
+      onHighlightTap: (highlight) => tapped.add(highlight.data),
+    );
+    final marked = tester.widget<MarginLines>(find.byType(MarginLines));
+    final paragraph = tester.renderObject<RenderParagraph>(text('three').first);
+    expect(
+      marked.passages.single.textInside(paragraph.text.toPlainText()),
+      'three',
+    );
+    final box = paragraph
+        .getBoxesForSelection(
+          TextSelection(
+            baseOffset: marked.passages.single.start,
+            extentOffset: marked.passages.single.end,
+          ),
+        )
+        .single;
+    await tester.tapAt(paragraph.localToGlobal(box.toRect().center));
+    expect(tapped, ['three']);
   });
 
   testWidgets('code wraps unless its shape matters', (tester) async {
