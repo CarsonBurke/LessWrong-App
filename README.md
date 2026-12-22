@@ -1,55 +1,69 @@
 # LessWrong App
 
-A Flutter client for reading LessWrong posts and comments.
-
-## Screenshots
+[LessWrong](https://www.lesswrong.com) as a native app: read, listen, vote,
+comment, write and keep up with your inbox, with or without a connection.
 
 <table>
   <tr>
     <td align="center">
-      <img src="docs/screenshots/feed-light.png" width="230" alt="Post feed in the light theme">
-      <br><sub><b>Feed</b> · light</sub>
+      <img src="docs/screenshots/feed.png" width="230" alt="The frontpage, with a card to continue reading">
+      <br><sub>Frontpage</sub>
     </td>
     <td align="center">
-      <img src="docs/screenshots/post-light.png" width="230" alt="Post reader in the light theme">
-      <br><sub><b>Reader</b> · light</sub>
+      <img src="docs/screenshots/reader.png" width="230" alt="A post">
+      <br><sub>Reader</sub>
     </td>
     <td align="center">
-      <img src="docs/screenshots/loading-light.png" width="230" alt="Feed loading in the light theme">
-      <br><sub><b>Loading</b> · light</sub>
+      <img src="docs/screenshots/explore.png" width="230" alt="Collections, sequences and topics to explore">
+      <br><sub>Explore</sub>
     </td>
   </tr>
   <tr>
     <td align="center">
-      <img src="docs/screenshots/feed-dark.png" width="230" alt="Post feed in the dark theme">
-      <br><sub><b>Feed</b> · dark</sub>
+      <img src="docs/screenshots/listening.png" width="230" alt="A post read aloud, with the sentence being spoken highlighted">
+      <br><sub>Listening</sub>
     </td>
     <td align="center">
-      <img src="docs/screenshots/post-dark.png" width="230" alt="Post reader in the dark theme">
-      <br><sub><b>Reader</b> · dark</sub>
+      <img src="docs/screenshots/collection.png" width="230" alt="The Rationality: A-Z collection, with reading progress">
+      <br><sub>Rationality: A-Z</sub>
     </td>
     <td align="center">
-      <img src="docs/screenshots/loading-dark.png" width="230" alt="Feed loading in the dark theme">
-      <br><sub><b>Loading</b> · dark</sub>
+      <img src="docs/screenshots/appearance.png" width="230" alt="Themes, typefaces and text size">
+      <br><sub>Appearance</sub>
     </td>
   </tr>
 </table>
 
-Enriched, Latest, Curated and Top feeds; karma, comment count and read time on
-every row; the reader in both themes.
+## Better than the site on a phone
 
-The frames are generated from raw device screenshots by
-[`tool/frame_screenshots.py`](tool/frame_screenshots.py):
+- **Reading.** Posts reopen where you left off. Footnotes, glossary terms and
+  links to other posts open over the text instead of taking you away from it.
+  There are four themes, several typefaces, a table of contents and search
+  within a post.
+- **Listening.** Any post can be read aloud, by its narrator where there is one
+  and by your phone's voice where there is not. The text follows along, and it
+  carries on with the screen off.
+- **Long threads.** Jump from one conversation to the next, or only to what is
+  new since your last visit. Fold a thread from anywhere inside it.
+- **Offline.** Save posts and whole sequences. What you have already opened
+  stays readable, and unfinished writing is kept on the phone.
+- **Links.** LessWrong and Alignment Forum links open in the app, down to the
+  comment they point at.
 
-```sh
-python tool/frame_screenshots.py <screenshot.png> docs/screenshots/<name>.png
-```
+It also has karma and agreement votes, reactions, predictions, quick takes,
+questions, drafts, topics and the wiki, sequences, events and groups, messages,
+notifications, following, and the Annual Review.
 
-## App
+For now, these still need the site: editing the wiki, creating events and
+sequences, co-writing a draft, post analytics, and changing your email address
+or username.
 
-The Flutter project lives in [`lesswrong_app/`](lesswrong_app) — see
-[its README](lesswrong_app/README.md) for setup, flavors and architecture.
+## Running it
 
-## TODO
+There is no published build yet. The Flutter project is in
+[`lesswrong_app/`](lesswrong_app), and [its README](lesswrong_app/README.md)
+explains how to build it and find your way around. Android is the platform it is
+developed and tested on. The iOS project is kept up to date but has not been
+built.
 
-- [ ] Simplify the Enriched, Curated, Latest, and Top feed tabs so navigation is clearer and less cluttered.
+The app is not affiliated with LessWrong.
