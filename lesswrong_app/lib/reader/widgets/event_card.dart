@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart' as intl;
 import 'package:lesswrong_app/api/api.dart';
 import 'package:lesswrong_app/auth/require_account.dart';
 import 'package:lesswrong_app/injection.dart';
@@ -71,9 +70,7 @@ class _EventCardState extends State<EventCard> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final event = widget.event;
-    final locale = l10n.localeName;
-    final start = event.startTime?.toLocal();
-    final end = event.endTime?.toLocal();
+    final start = event.start;
     final groupId = event.groupId;
     final userId = context.watchAccountId();
     final mine = event.rsvps
@@ -90,15 +87,12 @@ class _EventCardState extends State<EventCard> {
             if (start != null)
               ListTile(
                 leading: const Icon(Icons.event_rounded),
-                title: Text(intl.DateFormat.yMMMMEEEEd(locale).format(start)),
+                title: Text(l10n.eventDay(start)),
                 subtitle: Text(
                   [
-                    intl.DateFormat.jm(locale).format(start),
-                    if (end != null && DateUtils.isSameDay(start, end))
-                      intl.DateFormat.jm(locale).format(end)
-                    else if (end != null)
-                      intl.DateFormat.MMMd(locale).add_jm().format(end),
-                  ].join(' – '),
+                    l10n.eventHours(event),
+                    ?l10n.eventStartHere(event),
+                  ].join('\n'),
                 ),
               ),
             if (event.isOnline)

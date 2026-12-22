@@ -962,5 +962,13 @@
         "type": "String"
       }
     }
+  },
+  "eventYourTime": "{time} where you are",
+  "@eventYourTime": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
   }
 }
