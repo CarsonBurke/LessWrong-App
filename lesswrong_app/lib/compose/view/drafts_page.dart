@@ -76,6 +76,8 @@ class _DraftsState extends State<_Drafts> {
     if (!isSure) return;
     try {
       await getIt<PostsRepository>().discardDraft(post.id);
+      await _store.discard(DraftKey.post(post.id));
+      unawaited(_loadLocal());
       posts.update(
         (items) => items.where((item) => item.id != post.id).toList(),
       );
@@ -106,7 +108,7 @@ class _DraftsState extends State<_Drafts> {
       action: SnackBarAction(
         label: context.l10n.undo,
         onPressed: () async {
-          await _store.write(draft.key, draft.text);
+          await _store.write(draft.key, draft.text, base: draft.base);
           await _loadLocal();
         },
       ),

@@ -51,6 +51,7 @@ class AppErrorView extends StatelessWidget {
 /// Maps API failures onto text a reader can act on.
 extension LocalizedApiException on ApiException {
   String localizedMessage(AppLocalizations l10n) => switch (this) {
+    NetworkException(mayHaveArrived: true) => l10n.errorUnconfirmed,
     NetworkException() => l10n.errorNetwork,
     ServerException() => l10n.errorServer,
     ThrottledException() => l10n.errorThrottled,

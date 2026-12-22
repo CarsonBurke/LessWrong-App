@@ -37,14 +37,25 @@ extension type const DraftKey._(String value) {
 }
 
 class LocalDraft extends Equatable {
-  const LocalDraft(this.key, this.text, this.updatedAt);
+  const LocalDraft(this.key, this.text, this.updatedAt, {this.base});
+
+  LocalDraft._fromRow(Map<String, Object?> row)
+    : this(
+        DraftKey._(row['key']! as String),
+        row['text']! as String,
+        DateTime.fromMillisecondsSinceEpoch(row['updated_at']! as int),
+        base: row['base'] as String?,
+      );
 
   final DraftKey key;
   final String text;
   final DateTime updatedAt;
 
+  /// What the site had when this was begun, if it is an edit.
+  final String? base;
+
   @override
-  List<Object?> get props => [key, text, updatedAt];
+  List<Object?> get props => [key, text, updatedAt, base];
 }
 
 /// Keeps text the user has typed but not sent, so nothing is ever lost to a
@@ -58,23 +69,26 @@ class DraftStore {
   final Database _db;
   final String _account;
 
-  Future<String?> read(DraftKey key) async {
+  Future<LocalDraft?> find(DraftKey key) async {
     final rows = await _db.query(
       'drafts',
-      columns: ['text'],
       where: 'account = ? AND key = ?',
       whereArgs: [_account, key.value],
     );
-    return rows.firstOrNull?['text'] as String?;
+    return rows.isEmpty ? null : LocalDraft._fromRow(rows.first);
   }
 
-  /// Saves [text], or discards the draft when it is blank.
-  Future<void> write(DraftKey key, String text) {
+  Future<String?> read(DraftKey key) async => (await find(key))?.text;
+
+  /// Saves [text], or discards the draft when it is blank. An edit comes with
+  /// the [base] it was begun from.
+  Future<void> write(DraftKey key, String text, {String? base}) {
     if (text.trim().isEmpty) return discard(key);
     return _db.insert('drafts', {
       'account': _account,
       'key': key.value,
       'text': text,
+      'base': base,
       'updated_at': DateTime.now().millisecondsSinceEpoch,
     }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
@@ -92,13 +106,6 @@ class DraftStore {
       whereArgs: [_account],
       orderBy: 'updated_at DESC',
     );
-    return [
-      for (final row in rows)
-        LocalDraft(
-          DraftKey._(row['key']! as String),
-          row['text']! as String,
-          DateTime.fromMillisecondsSinceEpoch(row['updated_at']! as int),
-        ),
-    ];
+    return rows.map(LocalDraft._fromRow).toList();
   }
 }

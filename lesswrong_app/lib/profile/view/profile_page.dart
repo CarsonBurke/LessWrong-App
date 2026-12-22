@@ -1,5 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart' as intl;
+import 'package:lesswrong_app/api/api.dart';
 import 'package:lesswrong_app/auth/require_account.dart';
 import 'package:lesswrong_app/comment/widgets/comment_card.dart';
 import 'package:lesswrong_app/compose/markdown_sheet.dart';
@@ -181,6 +182,7 @@ class _Introduction extends StatelessWidget {
         draftKey: DraftKey.bio(slug),
         canBeEmpty: true,
         load: () => users.fetchBioForEditing(id),
+        sitePage: ApiConfig.webUrl('/account?tab=settings-profile'),
         send: (markdown) async {
           await users.updateBio(id, markdown);
           return true;

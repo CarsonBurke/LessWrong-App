@@ -1,5 +1,6 @@
 export 'auth_repository.dart';
 export 'comments_repository.dart';
+export 'editable_text.dart';
 export 'filter_settings.dart';
 export 'groups_repository.dart';
 export 'inbox_repository.dart';

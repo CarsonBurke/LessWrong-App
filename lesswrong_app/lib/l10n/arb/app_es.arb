@@ -104,7 +104,6 @@
   "composeReplyTo": "Responder a {name}",
   "composeQuickTake": "Nueva nota rápida",
   "composeHint": "Puedes usar Markdown",
-  "richTextWarning": "Se escribió con el editor visual del sitio. Al guardar aquí se convierte a Markdown y puede perder parte del formato.",
   "formatBold": "Negrita",
   "formatItalic": "Cursiva",
   "formatLink": "Enlace",
@@ -434,5 +433,15 @@
   "imagePickFailed": "No se pudieron abrir tus imágenes.",
   "imageTooLarge": "Esa imagen ocupa más de 10 MB.",
   "imageUploading": "Subiendo la imagen",
-  "imageUnsupported": "No se pueden subir imágenes de ese tipo."
+  "imageUnsupported": "No se pueden subir imágenes de ese tipo.",
+  "errorUnconfirmed": "LessWrong no respondió. Puede que se haya enviado de todos modos: compruébalo antes de volver a intentarlo.",
+  "draftConflict": "Esto ha cambiado en el sitio desde que escribiste la versión de este teléfono.",
+  "draftUseSite": "Usar la del sitio",
+  "draftUseMine": "Usar la mía",
+  "draftSiteUnreachable": "No se pudo cargar esta publicación del sitio. Tus cambios se conservan aquí y podrás guardarlos cuando cargue.",
+  "richTextTitle": "Edita esto en el sitio",
+  "richTextMessage": "Se escribió con el editor visual del sitio y tiene formato que aquí se perdería.",
+  "richTextEditOnSite": "Abrir el editor del sitio",
+  "richTextCopyUnsent": "Copiar tus cambios sin enviar",
+  "richTextNotice": "Escrito con el editor visual del sitio. Al guardar aquí se convierte a Markdown."
 }

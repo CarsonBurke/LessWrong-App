@@ -1,5 +1,6 @@
 import 'package:lesswrong_app/api/api.dart';
 import 'package:lesswrong_app/models/models.dart';
+import 'package:lesswrong_app/repositories/editable_text.dart';
 import 'package:lesswrong_app/resource/resource.dart';
 
 /// Reads and edits profiles.
@@ -26,31 +27,21 @@ query Profile(\$slug: String!) {
       });
 
   /// What the user says about themself, as Markdown.
-  Future<({String markdown, bool wasRichText})> fetchBioForEditing(
-    String id,
-  ) async {
+  Future<EditableText> fetchBioForEditing(String id) async {
     final data = await _api.query(
-      r'''
-query EditBio($id: String!) {
-  user(selector: { _id: $id }) {
-    result { _id biography { _id markdown originalContents { type } } }
+      '''
+query EditBio(\$id: String!) {
+  user(selector: { _id: \$id }) {
+    result { _id biography { ${EditableText.fields} } }
   }
 }''',
       variables: {'id': id},
+      isAllOrNothing: true,
     );
     final user = data.object('user')?.object('result');
     if (user == null) throw const NotFoundException();
     // Missing until something has been written.
-    final biography = user.object('biography');
-    return (
-      markdown: biography?.string('markdown') ?? '',
-      wasRichText: switch (biography
-          ?.object('originalContents')
-          ?.string('type')) {
-        null || '' || 'markdown' => false,
-        _ => true,
-      },
-    );
+    return EditableText.fromJson(user.object('biography'));
   }
 
   Future<void> updateBio(String id, String markdown) => updateUser(id, {

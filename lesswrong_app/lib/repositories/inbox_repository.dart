@@ -162,7 +162,9 @@ mutation SendMessage(\$data: CreateMessageDataInput!) {
         },
       },
     );
-    return Message.fromJson(data.object('createMessage')!.object('data')!);
+    return Message.fromJson(
+      data.requiredObject('createMessage').requiredObject('data'),
+    );
   }
 
   /// Opens the existing conversation with these people, or starts one, and
@@ -175,7 +177,7 @@ mutation StartConversation($participantIds: [String!]!) {
 }''',
       variables: {'participantIds': participantIds},
     );
-    return data.object('initiateConversation')!.string('_id');
+    return data.requiredObject('initiateConversation').string('_id');
   }
 
   Future<KarmaReport> fetchKarmaReport() async {

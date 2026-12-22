@@ -2,6 +2,8 @@
 @Timeout(Duration(minutes: 3))
 library;
 
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lesswrong_app/api/api.dart';
 import 'package:lesswrong_app/models/models.dart';
@@ -52,6 +54,16 @@ mutation SignIn($login: String, $password: String) {
       'currentUser',
     )!,
   );
+}
+
+/// Runs a statement in the site's database, past the site.
+Future<String> sql(String statement) async {
+  final result = await Process.run('docker', [
+    ...['exec', 'lw-app-test-pg', 'psql', '-U', 'postgres'],
+    ...['-v', 'ON_ERROR_STOP=1', '-qtAc', statement],
+  ]);
+  if (result.exitCode != 0) fail('${result.stderr}');
+  return (result.stdout as String).trim();
 }
 
 Future<T> latest<T>(Stream<Snapshot<T>> stream) async =>
@@ -106,7 +118,8 @@ mutation CreateTag($data: CreateTagDataInput!) {
     );
     expect(saved.markdown.trim(), '*One*');
     expect(saved.isOwn, isTrue);
-    expect(saved.wasRichText, isFalse);
+    expect(saved.isRichText, isFalse);
+    expect(saved.hasPendingText, isFalse);
 
     // Publishing leaves the text out, since it has not changed.
     final published = saved.copyWith(
@@ -139,6 +152,93 @@ mutation CreateTag($data: CreateTagDataInput!) {
     expect(detail.post.tags.map((tag) => tag.id), isNot(contains(topic.id)));
   });
 
+  test('what the site saved while typing is what gets published', () async {
+    // The site keeps what is typed as revisions of their own, over a socket.
+    // It comes to the same to save twice and make the post forget about it.
+    final draft = PostDraft(title: 'Autosaved $run', markdown: 'Older');
+    final post = await alice.posts.create(draft);
+    final older = await sql(
+      '''select contents_latest from "Posts" where _id = '${post.id}' ''',
+    );
+    await alice.posts.update(
+      post.id,
+      draft.copyWith(markdown: 'Newer'),
+      from: draft,
+    );
+    await sql(
+      '''update "Posts" set contents_latest = '$older' '''
+      '''where _id = '${post.id}' ''',
+    );
+    final saved = await alice.posts.fetchForEditing(
+      post.id,
+      userId: alice.user.id,
+    );
+    expect(saved.markdown.trim(), 'Newer');
+    expect(saved.hasPendingText, isTrue);
+    await alice.posts.update(
+      post.id,
+      saved.copyWith(isDraft: false),
+      from: saved,
+    );
+    final detail = await latest(bob.posts.watchPost(post.id));
+    expect(detail.html, contains('Newer'));
+  });
+
+  test('rich text is recognized', () async {
+    final post = await publish(alice, 'Rich');
+    Future<String> comment(String html) async {
+      final data = await alice.api.mutate(
+        r'''
+mutation CreateComment($data: CreateCommentDataInput!) {
+  createComment(data: $data) { data { _id } }
+}''',
+        variables: {
+          'data': {
+            'postId': post.id,
+            'contents': {
+              'originalContents': {'type': 'lexical', 'data': html},
+            },
+          },
+        },
+      );
+      return data.object('createComment')!.object('data')!.string('_id');
+    }
+
+    final simple = await alice.comments.fetchForEditing(
+      await comment('<p>Some <strong>bold</strong> text</p>'),
+    );
+    expect(simple.format, TextFormat.simpleRichText);
+    expect(simple.markdown.trim(), 'Some **bold** text');
+    final rich = await alice.comments.fetchForEditing(
+      await comment(r'<p>Costs $5 or $6 <u>now</u></p>'),
+    );
+    expect(rich.format, TextFormat.richText);
+  });
+
+  test('a link makes it a link post', () async {
+    Future<String> category(String id) async => (await alice.api.query(
+      r'''
+query Category($id: String!) {
+  post(selector: { _id: $id }) { result { _id postCategory } }
+}''',
+      variables: {'id': id},
+    )).object('post')!.object('result')!.string('postCategory');
+
+    final draft = PostDraft(
+      title: 'Linked $run',
+      markdown: 'Text',
+      linkUrl: 'https://example.com/$run',
+    );
+    final post = await alice.posts.create(draft);
+    expect(await category(post.id), 'linkpost');
+    await alice.posts.update(
+      post.id,
+      draft.copyWith(linkUrl: ''),
+      from: draft,
+    );
+    expect(await category(post.id), 'post');
+  });
+
   test('a draft can be thrown away', () async {
     final post = await bob.posts.create(
       PostDraft(title: 'Bad idea $run', markdown: 'x'),
@@ -167,7 +267,7 @@ mutation CreateTag($data: CreateTagDataInput!) {
 
     final original = await bob.comments.fetchForEditing(comment.id);
     expect(original.markdown.trim(), '*First*');
-    expect(original.wasRichText, isFalse);
+    expect(original.format, TextFormat.markdown);
     expect(
       (await bob.comments.edit(comment.id, 'Changed')).html,
       contains('Changed'),

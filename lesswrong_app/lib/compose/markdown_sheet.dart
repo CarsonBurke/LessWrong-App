@@ -3,15 +3,14 @@ import 'dart:async';
 import 'package:lesswrong_app/api/api.dart';
 import 'package:lesswrong_app/auth/require_account.dart';
 import 'package:lesswrong_app/compose/markdown_field.dart';
+import 'package:lesswrong_app/compose/widgets/edit_notices.dart';
 import 'package:lesswrong_app/injection.dart';
 import 'package:lesswrong_app/l10n/l10n.dart';
+import 'package:lesswrong_app/repositories/repositories.dart';
 import 'package:lesswrong_app/storage/storage.dart';
 import 'package:lesswrong_app/theme/theme.dart';
 import 'package:lesswrong_app/widgets/widgets.dart';
-import 'package:material_ui/material_ui.dart';
-
-/// Something already on the site, as Markdown.
-typedef EditableText = ({String markdown, bool wasRichText});
+import 'package:material_ui/material_ui.dart' hide EditableText;
 
 /// Writes something of moderate length, in a sheet over what it is about.
 ///
@@ -24,11 +23,15 @@ class MarkdownSheet<T> extends StatefulWidget {
     required this.draftKey,
     required this.send,
     this.load,
+    this.sitePage,
     this.quote,
     this.header,
     this.canBeEmpty = false,
     super.key,
-  });
+  }) : assert(
+         load == null || sitePage != null,
+         'What can be edited here may have to be edited on the site',
+       );
 
   final String title;
 
@@ -40,6 +43,9 @@ class MarkdownSheet<T> extends StatefulWidget {
   /// Fetches the current text when editing. Without it, the sheet starts
   /// empty.
   final Future<EditableText> Function()? load;
+
+  /// Where the site has an editor for the same, for what Markdown cannot hold.
+  final Uri? sitePage;
 
   /// Text to start with, as a quotation.
   final String? quote;
@@ -70,7 +76,13 @@ class _MarkdownSheetState<T> extends State<MarkdownSheet<T>> {
   bool _isLoading = true;
   bool _isSending = false;
   bool _isPreview = false;
-  bool _wasRichText = false;
+  TextFormat _format = TextFormat.markdown;
+
+  /// What the site had when the text on this device was begun.
+  String? _base;
+
+  /// The site's text has changed since then too.
+  bool _hasConflict = false;
 
   /// Why sending failed.
   ApiException? _error;
@@ -93,12 +105,12 @@ class _MarkdownSheetState<T> extends State<MarkdownSheet<T>> {
       _isLoading = true;
       _loadError = null;
     });
-    final draft = await _drafts.read(widget.draftKey);
+    final draft = await _drafts.find(widget.draftKey);
     if (widget.load case final load?) {
       try {
         final current = await load();
         _original = current.markdown;
-        _wasRichText = current.wasRichText;
+        _format = current.format;
       } on ApiException catch (error) {
         if (mounted) {
           setState(() {
@@ -110,7 +122,10 @@ class _MarkdownSheetState<T> extends State<MarkdownSheet<T>> {
       }
     }
     if (!mounted) return;
-    _text.text = draft ?? _original;
+    _text.text = draft?.text ?? _original;
+    final base = draft?.base;
+    _hasConflict = base != null && base != _original && _text.text != _original;
+    _base = _hasConflict ? base : _original;
     _text.selection = TextSelection.collapsed(offset: _text.text.length);
     if (widget.quote case final quote?) _text.insertQuote(quote);
     _text.addListener(_onEdited);
@@ -125,8 +140,22 @@ class _MarkdownSheetState<T> extends State<MarkdownSheet<T>> {
   void _saveDraft() {
     final text = _text.text;
     unawaited(
-      _drafts.write(widget.draftKey, text == _original ? '' : text),
+      _drafts.write(
+        widget.draftKey,
+        text == _original ? '' : text,
+        base: widget.load == null ? null : _base,
+      ),
     );
+  }
+
+  /// Settles which of two versions to go on with.
+  void _resolve({required bool keep}) {
+    if (!keep) _text.text = _original;
+    setState(() {
+      _hasConflict = false;
+      _base = _original;
+    });
+    _saveDraft();
   }
 
   Future<void> _send() async {
@@ -195,6 +224,8 @@ class _MarkdownSheetState<T> extends State<MarkdownSheet<T>> {
                     onPressed:
                         _isSending ||
                             _isLoading ||
+                            _hasConflict ||
+                            _format == TextFormat.richText ||
                             loadError != null ||
                             value.text.trim() == _original.trim() ||
                             (!widget.canBeEmpty && value.text.trim().isEmpty)
@@ -221,12 +252,24 @@ class _MarkdownSheetState<T> extends State<MarkdownSheet<T>> {
                 ),
               ),
             ),
-          if (_wasRichText) const RichTextWarning(),
+          if (_hasConflict)
+            RestoredBanner(
+              hasConflict: true,
+              onDiscard: () => _resolve(keep: false),
+              onKeep: () => _resolve(keep: true),
+            )
+          else if (_format == TextFormat.simpleRichText)
+            const RichTextNotice(),
           Expanded(
             child: _isLoading
                 ? const Center(child: BrandedProgressIndicator())
                 : loadError != null
                 ? AppErrorView(error: loadError, onRetry: _load)
+                : _format == TextFormat.richText
+                ? SiteOnlyView(
+                    page: widget.sitePage!,
+                    unsentText: _text.text == _original ? null : _text.text,
+                  )
                 : _isPreview
                 ? SingleChildScrollView(
                     padding: const EdgeInsets.all(AppSpacing.lg),
@@ -241,6 +284,7 @@ class _MarkdownSheetState<T> extends State<MarkdownSheet<T>> {
                       TextField(
                         controller: _text,
                         autofocus: true,
+                        readOnly: _isSending,
                         maxLines: null,
                         minLines: 6,
                         inputFormatters: const [MarkdownContinuation()],
@@ -261,7 +305,7 @@ class _MarkdownSheetState<T> extends State<MarkdownSheet<T>> {
                     ],
                   ),
           ),
-          if (loadError == null) ...[
+          if (loadError == null && _format != TextFormat.richText) ...[
             const Divider(),
             SafeArea(
               top: false,
@@ -270,7 +314,10 @@ class _MarkdownSheetState<T> extends State<MarkdownSheet<T>> {
                   Expanded(
                     child: _isPreview
                         ? const SizedBox(height: AppSpacing.minTouchTarget)
-                        : MarkdownToolbar(controller: _text),
+                        : AbsorbPointer(
+                            absorbing: _isSending,
+                            child: MarkdownToolbar(controller: _text),
+                          ),
                   ),
                   TextButton(
                     onPressed: () => setState(() => _isPreview = !_isPreview),
@@ -284,28 +331,4 @@ class _MarkdownSheetState<T> extends State<MarkdownSheet<T>> {
       ),
     );
   }
-}
-
-/// Warns that saving from here changes how something is stored.
-class RichTextWarning extends StatelessWidget {
-  const RichTextWarning({super.key});
-
-  @override
-  Widget build(BuildContext context) => Container(
-    margin: const EdgeInsets.symmetric(
-      horizontal: AppSpacing.lg,
-      vertical: AppSpacing.xs,
-    ),
-    padding: const EdgeInsets.all(AppSpacing.md),
-    decoration: BoxDecoration(
-      color: Theme.of(context).colorScheme.tertiaryContainer,
-      borderRadius: BorderRadius.circular(AppSpacing.sm),
-    ),
-    child: Text(
-      context.l10n.richTextWarning,
-      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-        color: Theme.of(context).colorScheme.onTertiaryContainer,
-      ),
-    ),
-  );
 }

@@ -3,7 +3,7 @@ import 'package:sqflite/sqflite.dart';
 /// Opens the on-device database and owns its schema.
 abstract final class LocalDatabase {
   static const _fileName = 'lesswrong.db';
-  static const _version = 1;
+  static const _version = 2;
 
   /// [factory] and [path] are injectable so tests can run on the FFI
   /// implementation, in memory.
@@ -16,6 +16,9 @@ abstract final class LocalDatabase {
         // writes.
         onConfigure: (db) => db.rawQuery('PRAGMA journal_mode = WAL'),
         onCreate: (db, _) => _create(db),
+        onUpgrade: (db, from, _) async {
+          if (from < 2) await db.execute('ALTER TABLE drafts ADD base TEXT');
+        },
       ),
     );
   }
@@ -62,6 +65,8 @@ abstract final class LocalDatabase {
           account TEXT NOT NULL,
           key TEXT NOT NULL,
           text TEXT NOT NULL,
+          -- What the site had when an edit was begun.
+          base TEXT,
           updated_at INTEGER NOT NULL,
           PRIMARY KEY (account, key)
         ) WITHOUT ROWID''')

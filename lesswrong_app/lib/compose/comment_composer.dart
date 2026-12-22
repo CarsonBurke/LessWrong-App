@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:lesswrong_app/api/api.dart';
 import 'package:lesswrong_app/auth/require_account.dart';
 import 'package:lesswrong_app/compose/markdown_sheet.dart';
 import 'package:lesswrong_app/content/widgets/content_view.dart';
@@ -144,6 +145,7 @@ Future<Comment?> showCommentComposer(
         action: l10n.save,
         draftKey: target.draftKey,
         load: () => comments.fetchForEditing(comment.id),
+        sitePage: ApiConfig.webUrl(comment.location),
         send: (markdown) => comments.edit(comment.id, markdown),
       ),
     },

@@ -1,5 +1,6 @@
 import 'package:lesswrong_app/api/api.dart';
 import 'package:lesswrong_app/models/models.dart';
+import 'package:lesswrong_app/repositories/editable_text.dart';
 import 'package:lesswrong_app/repositories/posts_repository.dart'
     show markdownContents;
 import 'package:lesswrong_app/resource/resource.dart';
@@ -247,28 +248,23 @@ mutation CreateComment($data: CreateCommentDataInput!) {
 
   Future<Comment> delete(String id) => _update(id, {'deleted': true});
 
-  Future<({String markdown, bool wasRichText})> fetchForEditing(
-    String id,
-  ) async {
+  Future<EditableText> fetchForEditing(String id) async {
     final data = await _api.query(
-      r'''
-query EditComment($id: String!) {
-  comment(selector: { _id: $id }) {
-    result { _id contents { _id markdown originalContents { type } } }
+      '''
+query EditComment(\$id: String!) {
+  comment(selector: { _id: \$id }) {
+    result { _id contents { ${EditableText.fields} } }
   }
 }''',
       variables: {'id': id},
+      isAllOrNothing: true,
     );
     final contents = data
         .object('comment')
         ?.object('result')
         ?.object('contents');
     if (contents == null) throw const NotFoundException();
-    return (
-      markdown: contents.string('markdown'),
-      wasRichText:
-          contents.object('originalContents')?.string('type') != 'markdown',
-    );
+    return EditableText.fromJson(contents);
   }
 
   Future<void> report({

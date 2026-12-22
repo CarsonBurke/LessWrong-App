@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 import 'package:lesswrong_app/api/api.dart';
 import 'package:lesswrong_app/models/models.dart';
+import 'package:lesswrong_app/repositories/editable_text.dart';
 import 'package:lesswrong_app/repositories/post_feed.dart';
 import 'package:lesswrong_app/resource/resource.dart';
 
@@ -248,32 +249,44 @@ mutation DiscardDraft($id: String!) {
   /// Loads a post for [userId] to edit, as markdown.
   Future<PostDraft> fetchForEditing(String id, {required String userId}) async {
     final data = await _api.query(
-      r'''
-query EditPost($id: String!) {
-  post(selector: { _id: $id }) {
+      '''
+query EditPost(\$id: String!) {
+  post(selector: { _id: \$id }) {
     result {
       _id title url draft submitToFrontpage user { _id }
       tags { _id name slug core }
-      contents { _id markdown originalContents { type } }
+      postCategory
+      contents_latest
+      latest: contents(version: "draft") { ${EditableText.fields} }
     }
   }
 }''',
       variables: {'id': id},
+      // Whatever is missing would be replaced by nothing on saving.
+      isAllOrNothing: true,
     );
     final post = data.object('post')?.object('result');
     if (post == null) throw const NotFoundException();
-    final contents = post.object('contents');
+    // The site keeps what is typed there as revisions of their own, which are
+    // not the text of the post until it is saved.
+    final latest = post.object('latest');
+    if (latest == null && post.stringOrNull('contents_latest') != null) {
+      throw const MalformedResponseException('The post came without its text');
+    }
+    final text = EditableText.fromJson(latest);
     return PostDraft(
       title: post.string('title'),
-      markdown: contents?.string('markdown') ?? '',
+      markdown: text.markdown,
       linkUrl: post.stringOrNull('url'),
       isDraft: post.boolean('draft'),
       submitToFrontpage: post['submitToFrontpage'] != false,
       tags: post.objects('tags').map(TagBrief.fromJson).toList(),
       isOwn: post.object('user')?.string('_id') == userId,
-      wasRichText:
-          contents != null &&
-          contents.object('originalContents')?.string('type') != 'markdown',
+      isRichText: text.format != TextFormat.markdown,
+      hasPendingText:
+          latest != null &&
+          latest.string('_id') != post.string('contents_latest'),
+      isQuestion: post.string('postCategory') == 'question',
     );
   }
 
@@ -477,19 +490,19 @@ class PostDraft extends Equatable {
     this.submitToFrontpage = true,
     this.tags = const [],
     this.isOwn = true,
-    this.wasRichText = false,
+    this.isRichText = false,
+    this.hasPendingText = false,
+    this.isQuestion = false,
   });
 
-  /// Reads what [toLocalJson] wrote.
+  /// Reads what [toLocalJson] wrote. The rest is for the site to say, and
+  /// comes from [onTopOf].
   factory PostDraft.fromLocalJson(Json json) => PostDraft(
     title: json.string('title'),
     markdown: json.string('markdown'),
     linkUrl: json.stringOrNull('linkUrl'),
-    isDraft: json.boolean('isDraft'),
     submitToFrontpage: json.boolean('submitToFrontpage'),
     tags: json.objects('tags').map(TagBrief.fromJson).toList(),
-    isOwn: json.boolean('isOwn'),
-    wasRichText: json.boolean('wasRichText'),
   );
 
   final String title;
@@ -503,44 +516,83 @@ class PostDraft extends Equatable {
   /// choose its topics.
   final bool isOwn;
 
-  /// The post was written in the site's rich text editor. Saving it from here
-  /// converts it to markdown, which can lose formatting.
-  final bool wasRichText;
+  /// Written in the site's visual editor, which is the only place to edit it:
+  /// Markdown has no room for much of what it can contain.
+  final bool isRichText;
+
+  /// [markdown] is newer than the text the site would publish.
+  final bool hasPendingText;
+
+  final bool isQuestion;
+
+  // What can be changed here, each in a form to compare.
+  static String _titleOf(PostDraft draft) => draft.title.trim();
+  static String _markdownOf(PostDraft draft) => draft.markdown.trim();
+  static String _linkOf(PostDraft draft) => draft.linkUrl?.trim() ?? '';
+  static bool _frontpageOf(PostDraft draft) => draft.submitToFrontpage;
+  static String _tagsOf(PostDraft draft) =>
+      (draft.tags.map((tag) => tag.id).toList()..sort()).join(' ');
+
+  /// The changes from [base] to this, made to the post as [site] has it now.
+  /// Without a [base], everything counts as changed.
+  PostDraft onTopOf(PostDraft site, {PostDraft? base}) {
+    bool isChanged(Object Function(PostDraft draft) part) =>
+        base == null || part(this) != part(base);
+    return site.copyWith(
+      title: isChanged(_titleOf) ? title : null,
+      markdown: isChanged(_markdownOf) ? markdown : null,
+      linkUrl: isChanged(_linkOf) ? linkUrl ?? '' : null,
+      submitToFrontpage: isChanged(_frontpageOf) ? submitToFrontpage : null,
+      tags: isChanged(_tagsOf) ? tags : null,
+    );
+  }
+
+  /// Whether this and [site] both changed the same part of [base], and not to
+  /// the same thing.
+  bool conflictsWith(PostDraft site, {required PostDraft base}) =>
+      const [_titleOf, _markdownOf, _linkOf, _frontpageOf, _tagsOf].any(
+        (part) =>
+            part(this) != part(base) &&
+            part(site) != part(base) &&
+            part(this) != part(site),
+      );
 
   PostDraft copyWith({
+    String? title,
+    String? markdown,
     String? linkUrl,
     bool? isDraft,
     bool? submitToFrontpage,
     List<TagBrief>? tags,
+    bool? hasPendingText,
   }) => PostDraft(
-    title: title,
-    markdown: markdown,
+    title: title ?? this.title,
+    markdown: markdown ?? this.markdown,
     linkUrl: linkUrl ?? this.linkUrl,
     isDraft: isDraft ?? this.isDraft,
     submitToFrontpage: submitToFrontpage ?? this.submitToFrontpage,
     tags: tags ?? this.tags,
     isOwn: isOwn,
-    wasRichText: wasRichText,
+    isRichText: isRichText,
+    hasPendingText: hasPendingText ?? this.hasPendingText,
+    isQuestion: isQuestion,
   );
 
+  bool get _isLinkPost => linkUrl?.trim().isNotEmpty ?? false;
+
   bool get isBlank =>
-      title.trim().isEmpty &&
-      markdown.trim().isEmpty &&
-      (linkUrl?.trim().isEmpty ?? true);
+      title.trim().isEmpty && markdown.trim().isEmpty && !_isLinkPost;
 
   /// For keeping unsaved work on the device.
   Json toLocalJson() => {
     'title': title,
     'markdown': markdown,
     'linkUrl': linkUrl,
-    'isDraft': isDraft,
     'submitToFrontpage': submitToFrontpage,
     'tags': [
       for (final tag in tags)
         {'_id': tag.id, 'name': tag.name, 'slug': tag.slug, 'core': tag.isCore},
     ],
-    'isOwn': isOwn,
-    'wasRichText': wasRichText,
   };
 
   @override
@@ -552,7 +604,9 @@ class PostDraft extends Equatable {
     submitToFrontpage,
     tags,
     isOwn,
-    wasRichText,
+    isRichText,
+    hasPendingText,
+    isQuestion,
   ];
 
   /// What the API expects, to turn [from] into this.
@@ -560,9 +614,10 @@ class PostDraft extends Equatable {
     'title': title.trim(),
     // Left out if it is as it was, which spares the formatting of a post
     // written elsewhere, and its history a revision without changes.
-    if (from == null || markdown != from.markdown)
+    if (from == null || from.hasPendingText || markdown != from.markdown)
       'contents': markdownContents(markdown),
-    'url': (linkUrl?.trim().isEmpty ?? true) ? null : linkUrl!.trim(),
+    'url': _isLinkPost ? linkUrl!.trim() : null,
+    if (!isQuestion) 'postCategory': _isLinkPost ? 'linkpost' : 'post',
     'draft': isDraft,
     // Never left out: the site would take that for a yes.
     'submitToFrontpage': submitToFrontpage,

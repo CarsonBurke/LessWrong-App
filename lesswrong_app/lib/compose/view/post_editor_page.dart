@@ -7,10 +7,11 @@ import 'package:lesswrong_app/api/api.dart';
 import 'package:lesswrong_app/auth/require_account.dart';
 import 'package:lesswrong_app/auth/widgets/sign_in_prompt.dart';
 import 'package:lesswrong_app/compose/markdown_field.dart';
-import 'package:lesswrong_app/compose/markdown_sheet.dart';
+import 'package:lesswrong_app/compose/widgets/edit_notices.dart';
 import 'package:lesswrong_app/compose/widgets/publish_sheet.dart';
 import 'package:lesswrong_app/injection.dart';
 import 'package:lesswrong_app/l10n/l10n.dart';
+import 'package:lesswrong_app/models/models.dart';
 import 'package:lesswrong_app/repositories/repositories.dart';
 import 'package:lesswrong_app/storage/storage.dart';
 import 'package:lesswrong_app/theme/theme.dart';
@@ -72,6 +73,12 @@ class _PostEditorState extends State<_PostEditor> {
   /// Everything but the text, which lives in the controllers. Whether it is a
   /// draft is as the site has it, whatever the writer is about to do.
   PostDraft _options = const PostDraft();
+
+  /// What the site had when the changes on this device were begun.
+  PostDraft? _base;
+
+  /// The same thing was changed on the site and on this device since.
+  bool _hasConflict = false;
   bool _isLoading = true;
   bool _isSaving = false;
   bool _isPreview = false;
@@ -80,16 +87,12 @@ class _PostEditorState extends State<_PostEditor> {
   bool _wasRestored = false;
   ApiException? _error;
 
-  PostDraft get _current => PostDraft(
-    title: _title.text,
-    markdown: _body.text,
-    linkUrl: _options.linkUrl,
-    isDraft: _options.isDraft,
-    submitToFrontpage: _options.submitToFrontpage,
-    tags: _options.tags,
-    isOwn: _options.isOwn,
-    wasRichText: _options.wasRichText,
-  );
+  PostDraft get _current =>
+      _options.copyWith(title: _title.text, markdown: _body.text);
+
+  /// Without the site's version there is no telling what saving would
+  /// replace, or whether it would publish.
+  bool get _canSave => !_isSaving && !_hasConflict && _saved != null;
 
   @override
   void initState() {
@@ -103,7 +106,7 @@ class _PostEditorState extends State<_PostEditor> {
   void dispose() {
     if (_autosave?.isActive ?? false) {
       _autosave!.cancel();
-      _keep();
+      unawaited(_keep());
     }
     _title.dispose();
     _body.dispose();
@@ -116,12 +119,9 @@ class _PostEditorState extends State<_PostEditor> {
       _isLoading = true;
       _error = null;
     });
-    final kept = await _drafts.read(DraftKey.post(_postId));
-    final local = kept == null
-        ? null
-        : PostDraft.fromLocalJson(
-            (jsonDecode(kept) as Map).cast<String, dynamic>(),
-          );
+    final kept = await _drafts.find(DraftKey.post(_postId));
+    final local = _decode(kept?.text);
+    final base = _decode(kept?.base);
     if (_postId case final id?) {
       try {
         _saved = await getIt<PostsRepository>().fetchForEditing(
@@ -141,12 +141,30 @@ class _PostEditorState extends State<_PostEditor> {
       }
     }
     if (!mounted) return;
-    _show(local ?? _saved!);
+    final saved = _saved;
+    final draft = saved == null
+        ? local!
+        : local?.onTopOf(saved, base: base) ?? saved;
+    _show(draft);
     setState(() {
-      _wasRestored = local != null && local != _saved;
+      _wasRestored = draft != saved;
+      _hasConflict =
+          local != null &&
+          saved != null &&
+          base != null &&
+          local.conflictsWith(saved, base: base);
+      _base = saved == null || _hasConflict ? base : saved;
       _isLoading = false;
     });
   }
+
+  static String _encode(PostDraft draft) => jsonEncode(draft.toLocalJson());
+
+  static PostDraft? _decode(String? json) => json == null
+      ? null
+      : PostDraft.fromLocalJson(
+          (jsonDecode(json) as Map).cast<String, dynamic>(),
+        );
 
   void _show(PostDraft draft) {
     _options = draft;
@@ -161,14 +179,30 @@ class _PostEditorState extends State<_PostEditor> {
     _autosave = Timer(const Duration(milliseconds: 600), _keep);
   }
 
-  void _keep() {
+  Future<void> _keep() {
     final draft = _current;
-    unawaited(
-      _drafts.write(
-        DraftKey.post(_postId),
-        draft == _saved || draft.isBlank ? '' : jsonEncode(draft.toLocalJson()),
-      ),
+    final base = _postId == null ? null : _base;
+    return _drafts.write(
+      DraftKey.post(_postId),
+      draft == _saved || draft.isBlank ? '' : _encode(draft),
+      base: base == null ? null : _encode(base),
     );
+  }
+
+  /// Asks the site again for the version that could not be loaded.
+  Future<void> _reconnect() async {
+    _autosave?.cancel();
+    await _keep();
+    if (mounted) await _load();
+  }
+
+  void _keepChanges() {
+    setState(() {
+      _wasRestored = false;
+      _hasConflict = false;
+      _base = _saved;
+    });
+    unawaited(_keep());
   }
 
   void _change(PostDraft Function(PostDraft draft) change) {
@@ -182,38 +216,51 @@ class _PostEditorState extends State<_PostEditor> {
     // Opened without a connection. Without the changes, there is nothing.
     if (saved == null) return _load();
     _show(saved);
-    setState(() => _wasRestored = false);
+    setState(() {
+      _wasRestored = false;
+      _hasConflict = false;
+      _base = saved;
+    });
   }
 
   /// Sends the post to the site, as a draft or for all to read. Returns where
   /// it can be read, or `null` if that failed.
   Future<String?> _save({required bool isDraft}) async {
-    final typed = _current;
-    final draft = typed.copyWith(isDraft: isDraft);
-    if (draft.title.trim().isEmpty) {
+    final saved = _saved;
+    if (!_canSave || saved == null) return null;
+    if (_title.text.trim().isEmpty) {
       context.showMessage(context.l10n.postNeedsTitle);
       return null;
     }
+    FocusScope.of(context).unfocus();
+    final typed = _current;
     setState(() => _isSaving = true);
     final posts = getIt<PostsRepository>();
     try {
-      final id = _postId;
-      final post = id == null
-          ? await posts.create(draft)
-          : await posts.update(id, draft, from: _saved);
-      _autosave?.cancel();
-      await _drafts.discard(DraftKey.post(id));
+      final Post post;
+      if (_postId case final id?) {
+        post = await posts.update(
+          id,
+          typed.copyWith(isDraft: isDraft),
+          from: saved,
+        );
+        await _onSaved(post, typed.copyWith(isDraft: isDraft));
+      } else {
+        // First as a draft, like the site does. Should publishing fail, trying
+        // again publishes that draft and not a second post.
+        final draft = typed.copyWith(isDraft: true);
+        final created = await posts.create(draft);
+        await _onSaved(created, draft);
+        if (isDraft) {
+          post = created;
+        } else {
+          final published = typed.copyWith(isDraft: false);
+          post = await posts.update(created.id, published, from: draft);
+          await _onSaved(post, published);
+        }
+      }
       if (!mounted) return null;
-      final hasMore = _current != typed;
-      _postId = post.id;
-      _saved = draft;
-      setState(() {
-        _options = _options.copyWith(isDraft: isDraft);
-        _isSaving = false;
-        _wasRestored = false;
-      });
-      // Typed while it was being sent.
-      if (hasMore) _keep();
+      setState(() => _isSaving = false);
       return post.location;
     } on ApiException catch (error) {
       if (!mounted) return null;
@@ -221,6 +268,17 @@ class _PostEditorState extends State<_PostEditor> {
       context.showFailure(error);
       return null;
     }
+  }
+
+  /// Notes that the site now has [draft]. Nothing can have been typed since,
+  /// and the page may have been closed.
+  Future<void> _onSaved(Post post, PostDraft draft) async {
+    _autosave?.cancel();
+    final key = DraftKey.post(_postId);
+    _postId = post.id;
+    _options = _saved = _base = draft.copyWith(hasPendingText: false);
+    _wasRestored = false;
+    await _drafts.discard(key);
   }
 
   Future<void> _saveDraft() async {
@@ -258,6 +316,15 @@ class _PostEditorState extends State<_PostEditor> {
     final isPublished = _postId != null && !_options.isDraft;
     final error = _error;
 
+    if (_saved?.isRichText ?? false) {
+      return Scaffold(
+        appBar: AppBar(),
+        body: SiteOnlyView(
+          page: ApiConfig.webUrl('/editPost?postId=$_postId'),
+          unsentText: _wasRestored ? _body.text : null,
+        ),
+      );
+    }
     if (_isLoading || error != null) {
       return Scaffold(
         appBar: AppBar(),
@@ -280,6 +347,7 @@ class _PostEditorState extends State<_PostEditor> {
             },
           ),
           PopupMenuButton<VoidCallback>(
+            enabled: _canSave,
             onSelected: (action) => action(),
             itemBuilder: (_) => [
               if (!isPublished)
@@ -289,7 +357,7 @@ class _PostEditorState extends State<_PostEditor> {
           ),
           const SizedBox(width: AppSpacing.xs),
           FilledButton(
-            onPressed: _isSaving ? null : _publish,
+            onPressed: _canSave ? _publish : null,
             child: _isSaving
                 ? const SizedBox.square(
                     dimension: 18,
@@ -301,115 +369,118 @@ class _PostEditorState extends State<_PostEditor> {
         ],
       ),
       body: SafeArea(
-        child: Column(
-          children: [
-            if (_wasRestored)
-              MaterialBanner(
-                content: Text(l10n.draftRestored),
-                actions: [
-                  TextButton(
-                    onPressed: _discardChanges,
-                    child: Text(l10n.draftDiscardChanges),
-                  ),
-                  TextButton(
-                    onPressed: () => setState(() => _wasRestored = false),
-                    child: Text(l10n.draftKeepChanges),
-                  ),
-                ],
-              ),
-            if (_options.wasRichText) const RichTextWarning(),
-            Expanded(
-              child: ReadableWidth(
-                child: _isPreview
-                    ? ListView(
-                        padding: const EdgeInsets.all(AppSpacing.lg),
-                        children: [
-                          Text(
-                            _title.text,
-                            style: theme.textTheme.headlineMedium,
-                          ),
-                          const SizedBox(height: AppSpacing.xl),
-                          MarkdownPreview(_body.text, theme: content),
-                        ],
-                      )
-                    : ListView(
-                        padding: const EdgeInsets.all(AppSpacing.lg),
-                        children: [
-                          TextField(
-                            controller: _title,
-                            autofocus: _postId == null && _title.text.isEmpty,
-                            maxLines: null,
-                            inputFormatters: [
-                              _SingleLine(onEnter: _bodyFocus.requestFocus),
-                            ],
-                            textCapitalization: TextCapitalization.sentences,
-                            textInputAction: TextInputAction.next,
-                            onSubmitted: (_) => _bodyFocus.requestFocus(),
-                            style: theme.textTheme.headlineMedium,
-                            decoration: InputDecoration(
-                              hintText: l10n.postTitleHint,
-                              hintStyle: theme.textTheme.headlineMedium
-                                  ?.copyWith(color: theme.colorScheme.outline),
-                              filled: false,
-                              contentPadding: EdgeInsets.zero,
+        child: AbsorbPointer(
+          absorbing: _isSaving,
+          child: Column(
+            children: [
+              if (_saved == null)
+                MaterialBanner(
+                  content: Text(l10n.draftSiteUnreachable),
+                  actions: [
+                    TextButton(onPressed: _reconnect, child: Text(l10n.retry)),
+                  ],
+                )
+              else if (_wasRestored)
+                RestoredBanner(
+                  hasConflict: _hasConflict,
+                  onDiscard: _discardChanges,
+                  onKeep: _keepChanges,
+                ),
+              Expanded(
+                child: ReadableWidth(
+                  child: _isPreview
+                      ? ListView(
+                          padding: const EdgeInsets.all(AppSpacing.lg),
+                          children: [
+                            Text(
+                              _title.text,
+                              style: theme.textTheme.headlineMedium,
                             ),
-                          ),
-                          if (_options.linkUrl case final url?
-                              when url.isNotEmpty)
-                            Align(
-                              alignment: Alignment.centerLeft,
-                              child: InputChip(
-                                avatar: const Icon(Icons.link_rounded),
-                                label: Text(url),
-                                onPressed: _editLink,
-                                onDeleted: () => _change(
-                                  (draft) => draft.copyWith(linkUrl: ''),
+                            const SizedBox(height: AppSpacing.xl),
+                            MarkdownPreview(_body.text, theme: content),
+                          ],
+                        )
+                      : ListView(
+                          padding: const EdgeInsets.all(AppSpacing.lg),
+                          children: [
+                            TextField(
+                              controller: _title,
+                              autofocus: _postId == null && _title.text.isEmpty,
+                              maxLines: null,
+                              inputFormatters: [
+                                _SingleLine(onEnter: _bodyFocus.requestFocus),
+                              ],
+                              textCapitalization: TextCapitalization.sentences,
+                              textInputAction: TextInputAction.next,
+                              onSubmitted: (_) => _bodyFocus.requestFocus(),
+                              style: theme.textTheme.headlineMedium,
+                              decoration: InputDecoration(
+                                hintText: l10n.postTitleHint,
+                                hintStyle: theme.textTheme.headlineMedium
+                                    ?.copyWith(
+                                      color: theme.colorScheme.outline,
+                                    ),
+                                filled: false,
+                                contentPadding: EdgeInsets.zero,
+                              ),
+                            ),
+                            if (_options.linkUrl case final url?
+                                when url.isNotEmpty)
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: InputChip(
+                                  avatar: const Icon(Icons.link_rounded),
+                                  label: Text(url),
+                                  onPressed: _editLink,
+                                  onDeleted: () => _change(
+                                    (draft) => draft.copyWith(linkUrl: ''),
+                                  ),
                                 ),
                               ),
-                            ),
-                          const SizedBox(height: AppSpacing.lg),
-                          TextField(
-                            controller: _body,
-                            focusNode: _bodyFocus,
-                            maxLines: null,
-                            minLines: 12,
-                            inputFormatters: const [MarkdownContinuation()],
-                            textCapitalization: TextCapitalization.sentences,
-                            style: content.body,
-                            decoration: InputDecoration(
-                              hintText: l10n.composeHint,
-                              hintStyle: content.body.copyWith(
-                                color: theme.colorScheme.outline,
+                            const SizedBox(height: AppSpacing.lg),
+                            TextField(
+                              controller: _body,
+                              focusNode: _bodyFocus,
+                              maxLines: null,
+                              minLines: 12,
+                              inputFormatters: const [MarkdownContinuation()],
+                              textCapitalization: TextCapitalization.sentences,
+                              style: content.body,
+                              decoration: InputDecoration(
+                                hintText: l10n.composeHint,
+                                hintStyle: content.body.copyWith(
+                                  color: theme.colorScheme.outline,
+                                ),
+                                filled: false,
+                                contentPadding: EdgeInsets.zero,
                               ),
-                              filled: false,
-                              contentPadding: EdgeInsets.zero,
                             ),
-                          ),
-                        ],
-                      ),
+                          ],
+                        ),
+                ),
               ),
-            ),
-            if (!_isPreview) ...[
-              const Divider(),
-              Row(
-                children: [
-                  Expanded(child: MarkdownToolbar(controller: _body)),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.md,
-                    ),
-                    child: ValueListenableBuilder(
-                      valueListenable: _body,
-                      builder: (_, value, _) => Text(
-                        l10n.wordCount(_countWords(value.text)),
-                        style: theme.textTheme.bodySmall,
+              if (!_isPreview) ...[
+                const Divider(),
+                Row(
+                  children: [
+                    Expanded(child: MarkdownToolbar(controller: _body)),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.md,
+                      ),
+                      child: ValueListenableBuilder(
+                        valueListenable: _body,
+                        builder: (_, value, _) => Text(
+                          l10n.wordCount(_countWords(value.text)),
+                          style: theme.textTheme.bodySmall,
+                        ),
                       ),
                     ),
-                  ),
-                ],
-              ),
+                  ],
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

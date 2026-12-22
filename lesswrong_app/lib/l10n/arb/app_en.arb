@@ -321,7 +321,6 @@
   },
   "composeQuickTake": "New quick take",
   "composeHint": "Markdown works here",
-  "richTextWarning": "This was written in the site’s visual editor. Saving here turns it into Markdown, which may lose some formatting.",
   "formatBold": "Bold",
   "formatItalic": "Italic",
   "formatLink": "Link",
@@ -933,5 +932,15 @@
   "imagePickFailed": "Could not open your pictures.",
   "imageTooLarge": "That picture is larger than 10 MB.",
   "imageUploading": "Uploading image",
-  "imageUnsupported": "That kind of picture can't be uploaded."
+  "imageUnsupported": "That kind of picture can't be uploaded.",
+  "errorUnconfirmed": "LessWrong did not answer. This may have gone through anyway, so check before you try again.",
+  "draftConflict": "This has changed on the site since you wrote the version on this phone.",
+  "draftUseSite": "Use the site’s",
+  "draftUseMine": "Use mine",
+  "draftSiteUnreachable": "Could not load this post from the site. Your changes are kept here, and can be saved once it loads.",
+  "richTextTitle": "Edit this on the site",
+  "richTextMessage": "It was written in the site’s visual editor, and has formatting that would be lost here.",
+  "richTextEditOnSite": "Open the site’s editor",
+  "richTextCopyUnsent": "Copy your unsent changes",
+  "richTextNotice": "Written in the site’s visual editor. Saving here stores it as Markdown."
 }

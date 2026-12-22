@@ -1,7 +1,9 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lesswrong_app/models/models.dart';
 import 'package:lesswrong_app/storage/storage.dart';
-import 'package:sqflite/sqflite.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../support/test_database.dart';
 
@@ -66,6 +68,53 @@ void main() {
       await store.write(key, '  ');
       expect(await store.read(key), isNull);
       expect(await store.all(), isEmpty);
+    });
+
+    test('an edit remembers what it was begun from', () async {
+      final store = DraftStore(db);
+      const key = DraftKey.edit('c');
+      await store.write(key, 'Mine', base: 'Theirs');
+      expect((await store.find(key))!.base, 'Theirs');
+      expect((await store.all()).single.base, 'Theirs');
+      await store.write(key, 'Mine');
+      expect((await store.find(key))!.base, isNull);
+    });
+
+    test('drafts of the first version are still there', () async {
+      final folder = await Directory.systemTemp.createTemp('drafts');
+      addTearDown(() => folder.delete(recursive: true));
+      final path = '${folder.path}/lesswrong.db';
+      final old = await databaseFactoryFfi.openDatabase(
+        path,
+        options: OpenDatabaseOptions(
+          version: 1,
+          onCreate: (db, _) => db.execute('''
+            CREATE TABLE drafts (
+              account TEXT NOT NULL,
+              key TEXT NOT NULL,
+              text TEXT NOT NULL,
+              updated_at INTEGER NOT NULL,
+              PRIMARY KEY (account, key)
+            ) WITHOUT ROWID'''),
+        ),
+      );
+      const key = DraftKey.edit('c');
+      await old.insert('drafts', {
+        'account': '',
+        'key': key.value,
+        'text': 'Old',
+        'updated_at': 0,
+      });
+      await old.close();
+      final upgraded = await LocalDatabase.open(
+        factory: databaseFactoryFfi,
+        path: path,
+      );
+      addTearDown(upgraded.close);
+      final store = DraftStore(upgraded);
+      expect(await store.read(key), 'Old');
+      await store.write(key, 'New', base: 'Theirs');
+      expect((await store.find(key))!.base, 'Theirs');
     });
 
     test('drafts are only for whoever wrote them', () async {
