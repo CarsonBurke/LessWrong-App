@@ -221,6 +221,22 @@ final class EmbedBlock extends ContentBlock {
   final String url;
   final String title;
 
+  /// What it is, as far as its address tells. Charts, markets and the like
+  /// usually have their name at the end of theirs. Empty if there is none.
+  String get name {
+    if (title.isNotEmpty) return title;
+    final uri = Uri.tryParse(url);
+    if (uri == null) return '';
+    final slug = uri.pathSegments.reversed.where(_slug.hasMatch).firstOrNull;
+    if (slug == null) return '';
+    final words = slug.replaceAll(RegExp('[-_]+'), ' ').trim();
+    return '${words[0].toUpperCase()}${words.substring(1)}';
+  }
+
+  /// Two or more words, rather than an identifier that happens to have a
+  /// hyphen in it.
+  static final _slug = RegExp(r'^[a-zA-Z]{2,}(?:[-_]+(?:[a-zA-Z]+|\d{1,4}))+$');
+
   /// The video's id, if this is a YouTube video.
   String? get youtubeId {
     final uri = Uri.tryParse(url);

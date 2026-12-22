@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:lesswrong_app/api/api.dart';
 import 'package:lesswrong_app/content/model/content_document.dart';
 import 'package:lesswrong_app/content/widgets/content_scope.dart';
@@ -91,9 +92,12 @@ class _InteractiveEmbed extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final uri = Uri.tryParse(embed.url);
+    final host = uri?.host ?? '';
+    final name = embed.name;
     return _LiveContent(
-      title: embed.title,
-      origin: uri?.host ?? '',
+      title: name.isEmpty ? context.l10n.embedTitle : name,
+      // Several from one site can only be told apart by the rest.
+      detail: name.isEmpty ? '$host${uri?.path ?? ''}' : host,
       load: uri == null || !uri.isScheme('https')
           ? null
           : (controller) => controller.loadRequest(uri),
@@ -133,7 +137,8 @@ $html''';
   Widget build(BuildContext context) {
     final palette = ContentScope.of(context).theme.palette;
     return _LiveContent(
-      title: widget.title,
+      title: widget.title.isEmpty ? context.l10n.widgetTitle : widget.title,
+      detail: widget.title.isEmpty ? '' : context.l10n.widgetTitle,
       home: Uri.parse('about:blank'),
       load: (controller) async {
         final html = await getIt<PostsRepository>().fetchWidget(widget.id);
@@ -148,16 +153,16 @@ $html''';
 class _LiveContent extends StatefulWidget {
   const _LiveContent({
     required this.title,
+    required this.detail,
     required this.load,
-    this.origin = '',
     this.home,
     this.onOpen,
   });
 
   final String title;
 
-  /// Whose it is, if not the author's.
-  final String origin;
+  /// Where it comes from, or what kind of thing it is.
+  final String detail;
 
   /// Where it stays. `null` for wherever loading it leads.
   final Uri? home;
@@ -172,8 +177,19 @@ class _LiveContent extends StatefulWidget {
 
 class _LiveContentState extends State<_LiveContent>
     with AutomaticKeepAliveClientMixin {
+  /// What the site gives a widget before it knows better.
+  static const _initialHeight = 420.0;
+  static const _minHeight = 80.0;
+
+  /// Vertical drags scroll the post, so what does not fit cannot be reached.
+  /// Past this it is rather a page of its own, better opened outside.
+  static const _maxHeight = 1400.0;
+
   WebViewController? _controller;
   bool _isLoading = false;
+  double _height = _initialHeight;
+  bool _hasShrunk = false;
+  List<Timer> _measurements = [];
 
   // Recreating a web view while scrolling is slow and loses its state.
   @override
@@ -200,6 +216,92 @@ class _LiveContentState extends State<_LiveContent>
     return NavigationDecision.prevent;
   }
 
+  @override
+  void dispose() {
+    _stopMeasuring();
+    super.dispose();
+  }
+
+  void _stopMeasuring() {
+    for (final timer in _measurements) {
+      timer.cancel();
+    }
+  }
+
+  void _onLoaded(String url) {
+    _home ??= Uri.tryParse(url);
+    _stopMeasuring();
+    _hasShrunk = false;
+    // Charts and the like take a moment to draw themselves.
+    _measurements = [
+      for (final wait in const [0, 700, 2500]) _measureIn(wait),
+    ];
+  }
+
+  Timer _measureIn(int milliseconds) =>
+      Timer(Duration(milliseconds: milliseconds), () => unawaited(_fit()));
+
+  /// Makes room for what is in the page, and no more. Something that takes its
+  /// height from the view, and so would shrink along with it, is left as it
+  /// was.
+  ///
+  /// The page is asked for a number, and is given no way to call the app.
+  Future<void> _fit() async {
+    final controller = _controller;
+    final width = context.size?.width;
+    if (controller == null || width == null) return;
+    final asked = _height;
+    final Object? answer;
+    try {
+      answer = await controller.runJavaScriptReturningResult(
+        _contentHeight(Size(width, asked)),
+      );
+    } on PlatformException {
+      return;
+    }
+    final height = answer is num
+        ? answer.toDouble()
+        : double.tryParse('$answer');
+    if (!mounted || height == null || !height.isFinite || height <= 0) return;
+    // Another measurement got there first.
+    if (asked != _height) return;
+    final fitting = height.clamp(_minHeight, _maxHeight);
+    if ((fitting - _height).abs() <= 1) return;
+    if (fitting > _height) {
+      setState(() => _height = fitting);
+    } else if (_hasShrunk) {
+      _stopMeasuring();
+      setState(() => _height = _initialHeight);
+    } else {
+      _hasShrunk = true;
+      setState(() => _height = fitting);
+      _measurements.add(_measureIn(300));
+    }
+  }
+
+  /// How far down the page anything reaches, in the app's units. The document
+  /// itself is never shorter than the view, so its own height would not do.
+  /// Zero while the page is not yet laid out in a view of this [size].
+  static String _contentHeight(Size size) =>
+      '''
+(function () {
+  var body = document.body;
+  var view = window.innerHeight / window.innerWidth;
+  if (!body || !(Math.abs(view - ${size.height / size.width}) < 0.02)) return 0;
+  var scale = ${size.width} / window.innerWidth;
+  if (document.documentElement.scrollHeight > window.innerHeight + 1) {
+    return Math.ceil(document.documentElement.scrollHeight * scale);
+  }
+  var bottom = 0;
+  for (var i = 0; i < body.children.length; i++) {
+    var box = body.children[i].getBoundingClientRect();
+    if (box.height > 0) bottom = Math.max(bottom, box.bottom);
+  }
+  var style = getComputedStyle(body);
+  bottom += parseFloat(style.paddingBottom) + parseFloat(style.marginBottom);
+  return Math.ceil((bottom + window.scrollY) * scale);
+})()''';
+
   Future<void> _load() async {
     final controller = WebViewController();
     setState(() => _isLoading = true);
@@ -208,7 +310,7 @@ class _LiveContentState extends State<_LiveContent>
       await controller.setNavigationDelegate(
         NavigationDelegate(
           onNavigationRequest: _onNavigation,
-          onPageFinished: (url) => _home ??= Uri.tryParse(url),
+          onPageFinished: _onLoaded,
         ),
       );
       await widget.load!(controller);
@@ -230,7 +332,7 @@ class _LiveContentState extends State<_LiveContent>
       return ClipRRect(
         borderRadius: BorderRadius.circular(AppSpacing.radius),
         child: SizedBox(
-          height: 420,
+          height: _height,
           child: Listener(
             onPointerUp: (_) => _touchedAt = DateTime.now(),
             child: WebViewWidget(
@@ -258,11 +360,18 @@ class _LiveContentState extends State<_LiveContent>
           children: [
             Text(
               widget.title.isEmpty ? context.l10n.embedTitle : widget.title,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
               style: theme.textTheme.titleSmall,
             ),
-            if (widget.origin.isNotEmpty) ...[
+            if (widget.detail.isNotEmpty) ...[
               const SizedBox(height: AppSpacing.xxs),
-              Text(widget.origin, style: theme.textTheme.bodySmall),
+              Text(
+                widget.detail,
+                style: theme.textTheme.bodySmall,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ],
             const SizedBox(height: AppSpacing.sm),
             Wrap(
