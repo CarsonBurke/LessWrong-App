@@ -114,9 +114,12 @@ class GlossaryTerm extends Equatable {
   List<Object?> get props => [term, alternatives, definitionHtml];
 }
 
-/// What is left of quotations, lists and footnotes in the plain text of a
-/// post.
-final _markup = RegExp(r'^\s*(?:>+|[*+-] ) ?|\[\d+\]', multiLine: true);
+/// What is left of quotations, lists, footnotes, and lines drawn across the
+/// page or under headings in the plain text of a post.
+final _markup = RegExp(
+  r'^\s*(?:>+|[*+-] ) ?|\[\d+\]|([-=*_])\1{3,}',
+  multiLine: true,
+);
 final _whitespace = RegExp(r'\s+');
 
 /// A post as it appears in a list: everything but the body.

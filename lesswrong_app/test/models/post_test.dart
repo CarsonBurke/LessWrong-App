@@ -11,6 +11,14 @@ void main() {
       },
     });
     expect(post.excerpt, 'Quoted item Text - with 2*3 [a]');
+    final ruled = Post.fromJson(const {
+      '_id': 'p',
+      'contents': {
+        'plaintextDescription':
+            'Title\n=====\n\nText -- more\n\n-----------\n\nEnd ********',
+      },
+    });
+    expect(ruled.excerpt, 'Title Text -- more End');
   });
 
   test('hides authors who asked for it', () {
