@@ -71,6 +71,7 @@ class _PostEditorState extends State<_PostEditor> {
   final _bodyFocus = FocusNode();
   final _bodyHistory = UndoHistoryController();
   late final DraftStore _drafts = getIt(param1: widget.userId);
+  final Outbox _outbox = getIt<Outbox>();
   Timer? _autosave;
 
   /// Changes once a new post has been saved to the site.
@@ -141,6 +142,7 @@ class _PostEditorState extends State<_PostEditor> {
       _isLoading = true;
       _error = null;
     });
+    await _outbox.settled(_key);
     final kept = await _drafts.find(_key);
     final local = _decode(kept?.text);
     final base = _decode(kept?.base);
@@ -273,7 +275,10 @@ class _PostEditorState extends State<_PostEditor> {
 
   /// Sends the post to the site, as a draft or for all to read. Returns where
   /// it can be read, or `null` if that failed.
-  Future<String?> _save({required bool isDraft}) async {
+  Future<String?> _save({required bool isDraft}) =>
+      _outbox.send(_key, () => _deliver(isDraft: isDraft));
+
+  Future<String?> _deliver({required bool isDraft}) async {
     final known = _saved;
     if (!_canSave || known == null) return null;
     if (_title.text.trim().isEmpty) {
@@ -365,8 +370,10 @@ class _PostEditorState extends State<_PostEditor> {
   }
 
   void _onPopped(bool didPop, Object? _) {
+    // Until the site has answered, nobody knows where the post is kept.
+    if (!didPop) return context.showMessage(context.l10n.postSaving);
     // Whoever came from the drafts knows where they are.
-    if (!didPop || widget.draftId != null || !_isUnsaved) return;
+    if (widget.draftId != null || !_isUnsaved) return;
     final router = GoRouter.of(context);
     context.showMessage(
       context.l10n.draftKept,
@@ -573,7 +580,11 @@ class _PostEditorState extends State<_PostEditor> {
         ),
       ),
     );
-    return PopScope(onPopInvokedWithResult: _onPopped, child: page);
+    return PopScope(
+      canPop: !_isSaving,
+      onPopInvokedWithResult: _onPopped,
+      child: page,
+    );
   }
 
   static final _word = RegExp(r'\S+');

@@ -464,6 +464,7 @@
   "draftSiteVersion": "La versión del sitio",
   "draftKept": "Guardado en tus borradores en este teléfono.",
   "draftStateChanged": "Mientras tanto, esto se publicó o se retiró en el sitio. Revísalo y vuelve a guardar.",
+  "postSaving": "Todavía se está guardando…",
   "postUnpublish": "Mover a borradores",
   "postUnpublishTitle": "¿Mover esta publicación a borradores?",
   "postUnpublishMessage": "Los lectores dejarán de verla. Puedes volver a publicarla más adelante.",

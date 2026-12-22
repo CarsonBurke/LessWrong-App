@@ -963,6 +963,7 @@
   "draftSiteVersion": "The version on the site",
   "draftKept": "Kept in your drafts on this phone.",
   "draftStateChanged": "This was published or taken back on the site in the meantime. Check it and save again.",
+  "postSaving": "Still saving…",
   "postUnpublish": "Move to drafts",
   "postUnpublishTitle": "Move this post to drafts?",
   "postUnpublishMessage": "Readers will no longer see it. You can publish it again later.",

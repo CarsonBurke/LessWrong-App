@@ -231,6 +231,32 @@ void main() {
     await tester.stopApp();
   });
 
+  testWidgets('a post being saved is not left behind', (tester) async {
+    final fake = site();
+    await tester.startApp(fake);
+    await tester.go('/you');
+    unawaited(rootNavigatorKey.currentContext!.push('/compose/post'));
+    await tester.settle();
+    await tester.enterText(find.byType(TextField).first, 'New');
+    final answer = Completer<void>();
+    fake.hold = answer.future;
+    await tester.tap(find.byType(PopupMenuButton<VoidCallback>));
+    await tester.settle();
+    await tester.tap(find.text('Save draft'));
+    await tester.settle();
+    await tester.binding.handlePopRoute();
+    await tester.settle();
+    expect(find.text('Still saving…'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'New'), findsOneWidget);
+    answer.complete();
+    await tester.settle();
+    await tester.binding.handlePopRoute();
+    await tester.settle();
+    expect(find.byType(TextField), findsNothing);
+    expect(await tester.runAsync(() => drafts().all()), isEmpty);
+    await tester.stopApp();
+  });
+
   testWidgets('a linked address is one that works', (tester) async {
     await tester.startApp(site());
     await tester.go('/compose/post');
@@ -287,6 +313,62 @@ void main() {
       await tester.settle();
       expect(sent?.id, 'c');
       expect(find.text('Sent.'), findsOneWidget);
+      expect(await tester.runAsync(() => drafts().all()), isEmpty);
+      await tester.stopApp();
+    });
+
+    testWidgets('is not offered again while it is being sent', (tester) async {
+      final fake = site();
+      await tester.startApp(fake);
+      final answer = Completer<void>();
+      fake.hold = answer.future;
+      await write(tester, 'Hello', onSent: (_) {});
+      // Long enough for it to have been kept.
+      await tester.settle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Post'));
+      await tester.pump();
+      Navigator.of(tester.element(find.byType(TextField).last)).pop();
+      await tester.settle();
+      unawaited(
+        showCommentComposer(
+          rootNavigatorKey.currentContext!,
+          const ComposeComment(postId: 'p'),
+        ),
+      );
+      await tester.settle();
+      expect(find.byType(MarkdownSheet<Comment>), findsOneWidget);
+      expect(find.text('Hello'), findsNothing);
+      expect(button(tester, 'Post').onPressed, isNull);
+      answer.complete();
+      await tester.settle();
+      expect(find.text('Hello'), findsNothing);
+      await tester.enterText(find.byType(TextField).last, 'Another');
+      await tester.settle();
+      final kept = await tester.runAsync(() => drafts().all());
+      expect(kept!.single.text, 'Another');
+      await tester.stopApp();
+    });
+
+    testWidgets('that arrived without an answer is not in its own way', (
+      tester,
+    ) async {
+      final fake = site(markdown: 'Older');
+      await tester.startApp(fake);
+      await tester.runAsync(
+        () => drafts().write(const DraftKey.edit('c'), 'Mine', base: 'Older'),
+      );
+      unawaited(
+        showCommentComposer(
+          rootNavigatorKey.currentContext!,
+          const ComposeEdit(Comment(id: 'c')),
+        ),
+      );
+      await tester.settle();
+      expect(find.widgetWithText(TextField, 'Mine'), findsOneWidget);
+      fake.overrides['Revision.markdown'] = 'Mine';
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await tester.settle();
+      expect(find.byType(MarkdownSheet<Comment>), findsNothing);
       expect(await tester.runAsync(() => drafts().all()), isEmpty);
       await tester.stopApp();
     });

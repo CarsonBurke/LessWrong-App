@@ -39,6 +39,7 @@ Future<void> configureDependencies({
     ..registerFactoryParam<DraftStore, String?, void>(
       (account, _) => DraftStore(db, account: account),
     )
+    ..registerSingleton(Outbox())
     ..registerSingleton(SavedPostsStore(db))
     ..registerSingleton(SearchHistoryStore(db))
     ..registerSingleton(CachedApi(getIt(), getIt()))

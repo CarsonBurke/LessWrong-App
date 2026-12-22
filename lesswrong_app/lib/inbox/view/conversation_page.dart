@@ -44,7 +44,12 @@ class _ConversationPageState extends State<ConversationPage> {
   final _text = TextEditingController();
   late final Timer _poll;
   late final AppLifecycleListener _lifecycle;
+  final Outbox _outbox = getIt<Outbox>();
   Timer? _autosave;
+
+  /// What was kept is back in the text field. Until then nothing can be
+  /// typed, or it would be in the way.
+  bool _isRestored = false;
 
   /// What is on its way, already gone from the text field.
   String? _outgoing;
@@ -75,16 +80,19 @@ class _ConversationPageState extends State<ConversationPage> {
     _poll.cancel();
     _lifecycle.dispose();
     _autosave?.cancel();
-    unawaited(_drafts.write(_draftKey, _unsent));
+    if (_isRestored) unawaited(_drafts.write(_draftKey, _unsent));
     _text.dispose();
     unawaited(_cubit.close());
     super.dispose();
   }
 
   Future<void> _restoreDraft() async {
+    // Left while sending, and back already.
+    await _outbox.settled(_draftKey);
     final draft = await _drafts.read(_draftKey);
     if (!mounted) return;
-    if (draft != null && _text.text.isEmpty) _text.text = draft;
+    if (draft != null) _text.text = draft;
+    setState(() => _isRestored = true);
     _text.addListener(() {
       _autosave?.cancel();
       _autosave = Timer(
@@ -107,7 +115,9 @@ class _ConversationPageState extends State<ConversationPage> {
     _inbox.markConversationRead(widget.conversationId).ignore();
   }
 
-  Future<void> _send() async {
+  Future<void> _send() => _outbox.send(_draftKey, _deliver);
+
+  Future<void> _deliver() async {
     final markdown = _text.text.trim();
     if (markdown.isEmpty || _outgoing != null) return;
     setState(() {
@@ -188,7 +198,8 @@ class _ConversationPageState extends State<ConversationPage> {
                 ),
                 _MessageField(
                   controller: _text,
-                  isSending: _outgoing != null,
+                  isSending: _outgoing != null || !_isRestored,
+                  isEnabled: _isRestored,
                   error: _sendError,
                   onSend: thread == null ? null : _send,
                 ),
@@ -366,12 +377,14 @@ class _MessageField extends StatelessWidget {
   const _MessageField({
     required this.controller,
     required this.isSending,
+    required this.isEnabled,
     required this.error,
     required this.onSend,
   });
 
   final TextEditingController controller;
   final bool isSending;
+  final bool isEnabled;
 
   /// Shown with the text it is about, which a message over the page would
   /// cover.
@@ -395,6 +408,7 @@ class _MessageField extends StatelessWidget {
             Expanded(
               child: TextField(
                 controller: controller,
+                readOnly: !isEnabled,
                 minLines: 1,
                 maxLines: 6,
                 inputFormatters: const [MarkdownContinuation()],

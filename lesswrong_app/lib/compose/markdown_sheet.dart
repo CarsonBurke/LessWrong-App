@@ -98,6 +98,7 @@ class _MarkdownSheetState<T> extends State<MarkdownSheet<T>> {
   final _text = TextEditingController();
   final _history = UndoHistoryController();
   late final DraftStore _drafts = getIt(param1: context.account?.id);
+  final Outbox _outbox = getIt<Outbox>();
   Timer? _autosave;
   bool _isLoading = true;
 
@@ -137,6 +138,8 @@ class _MarkdownSheetState<T> extends State<MarkdownSheet<T>> {
       _isLoading = true;
       _loadError = null;
     });
+    // Closed while sending, and opened again already.
+    await _outbox.settled(widget.draftKey);
     final draft = await _drafts.find(widget.draftKey);
     if (widget.load case final load?) {
       try {
@@ -191,7 +194,8 @@ class _MarkdownSheetState<T> extends State<MarkdownSheet<T>> {
   }
 
   Future<void> _send() async {
-    final sending = _deliver(_text.text.trim());
+    final markdown = _text.text.trim();
+    final sending = _outbox.send(widget.draftKey, () => _deliver(markdown));
     setState(() {
       _sending = sending;
       _error = null;
@@ -221,7 +225,11 @@ class _MarkdownSheetState<T> extends State<MarkdownSheet<T>> {
     if (widget.load case final load?) {
       // It may have been edited on the site while this was open.
       final current = await load();
-      if (current.markdown != _original || current.format != _format) {
+      final isChanged =
+          current.markdown != _original &&
+          // An attempt that went unanswered may have arrived.
+          current.markdown.trim() != markdown;
+      if (isChanged || current.format == TextFormat.richText) {
         throw _ChangedOnSite(current);
       }
     }
