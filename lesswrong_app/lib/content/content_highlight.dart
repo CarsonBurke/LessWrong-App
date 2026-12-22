@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'package:lesswrong_app/content/content_parser.dart';
 import 'package:lesswrong_app/content/model/content_document.dart';
 
 enum HighlightKind {
@@ -76,6 +77,9 @@ class ContentSearcher {
   }
 
   /// Every occurrence of [query], each as a group of highlights.
+  ///
+  /// A search also covers footnotes. Those are not on the page, so what it
+  /// finds there is highlighted at the mark that opens the note.
   List<List<ContentHighlight>> findAll(
     String query,
     HighlightKind kind, {
@@ -94,7 +98,46 @@ class ContentSearcher {
       if (wholeWords && !(_isBoundary(start) && _isBoundary(end))) continue;
       matches.add(_highlights(start, end, kind, query));
     }
-    return matches;
+    if (kind != HighlightKind.search) return matches;
+    return [...matches, ..._findInFootnotes(needle, query)]..sort((a, b) {
+      final order = a.first.flow.compareTo(b.first.flow);
+      return order != 0 ? order : a.first.start.compareTo(b.first.start);
+    });
+  }
+
+  Iterable<List<ContentHighlight>> _findInFootnotes(
+    String needle,
+    String query,
+  ) sync* {
+    if (_document.footnotes.isEmpty) return;
+    final containing = {
+      for (final MapEntry(:key, :value) in _document.footnotes.entries)
+        if (_normaliseAll(
+          value.children
+              .expand(flowsIn)
+              .map((flow) => flow.plainText)
+              .join('\n'),
+        ).contains(needle))
+          key,
+    };
+    for (final (:flow, block: _) in _document.flows) {
+      var offset = 0;
+      for (final run in flow.runs) {
+        // A note can be referred to more than once.
+        if (run is FootnoteRun && containing.remove(run.id)) {
+          yield [
+            ContentHighlight(
+              flow: flow.index,
+              start: offset,
+              end: offset + 1,
+              kind: HighlightKind.search,
+              data: query,
+            ),
+          ];
+        }
+        offset += run.plainText.length;
+      }
+    }
   }
 
   /// Whether a word starts or ends at [index]. White space is gone from the
