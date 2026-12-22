@@ -5,6 +5,7 @@ export 'filter_settings.dart';
 export 'groups_repository.dart';
 export 'inbox_repository.dart';
 export 'library_repository.dart';
+export 'narrations_repository.dart';
 export 'post_feed.dart';
 export 'posts_repository.dart';
 export 'review_repository.dart';

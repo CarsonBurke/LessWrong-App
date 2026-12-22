@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'package:lesswrong_app/api/api_config.dart';
 import 'package:lesswrong_app/api/json.dart';
 import 'package:lesswrong_app/models/sequence.dart';
 import 'package:lesswrong_app/models/tag.dart';
@@ -177,7 +178,12 @@ class Post extends Equatable {
               .replaceAll(_whitespace, ' ')
               .trim() ??
           '',
-      imageUrl: json.object('socialPreviewData')?.stringOrNull('imageUrl'),
+      imageUrl: switch (json
+          .object('socialPreviewData')
+          ?.stringOrNull('imageUrl')) {
+        final url? => ApiConfig.mediaUrl(url),
+        null => null,
+      },
       tags: json.objects('tags').map(TagBrief.fromJson).toList(),
       isRead: json.boolean('isRead'),
       isBookmarked: json.boolean('isBookmarked'),

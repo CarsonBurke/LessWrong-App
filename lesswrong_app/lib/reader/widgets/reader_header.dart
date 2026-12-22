@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart' as intl;
 import 'package:lesswrong_app/audio/audio.dart';
+import 'package:lesswrong_app/content/model/content_document.dart';
 import 'package:lesswrong_app/l10n/l10n.dart';
 import 'package:lesswrong_app/models/models.dart';
 import 'package:lesswrong_app/navigation/link_preview_sheet.dart';
@@ -12,12 +13,19 @@ import 'package:material_ui/material_ui.dart';
 
 /// The top of a post: what it is, who wrote it and when.
 class ReaderHeader extends StatelessWidget {
-  const ReaderHeader(this.post, {this.detail, this.sequenceId, super.key});
+  const ReaderHeader(
+    this.post, {
+    this.detail,
+    this.document,
+    this.sequenceId,
+    super.key,
+  });
 
   final Post post;
 
   /// `null` until the post itself has loaded.
   final PostDetail? detail;
+  final ContentDocument? document;
   final String? sequenceId;
 
   @override
@@ -93,7 +101,11 @@ class ReaderHeader extends StatelessWidget {
             SelectionContainer.disabled(
               child: Padding(
                 padding: const EdgeInsets.only(top: AppSpacing.md),
-                child: ListenButton(detail, sequenceId: sequenceId),
+                child: ListenButton(
+                  detail,
+                  document: document,
+                  sequenceId: sequenceId,
+                ),
               ),
             ),
           if (event != null) ...[

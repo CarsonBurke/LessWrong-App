@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui' show PlatformDispatcher;
 
 import 'package:flutter_tts/flutter_tts.dart';
+import 'package:lesswrong_app/audio/speakable.dart';
 import 'package:lesswrong_app/audio/speech_script.dart';
 import 'package:lesswrong_app/audio/voice.dart';
 
@@ -72,7 +73,7 @@ class SpeechVoice extends Voice {
       _passageEnd,
     )) {
       _offsets.add(passage.length);
-      passage.write('${sentence.text} ');
+      passage.write('${speakable(sentence.text)} ');
     }
     _hasStarted = false;
     _watchdog?.cancel();

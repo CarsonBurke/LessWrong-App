@@ -8,6 +8,7 @@ import 'package:lesswrong_app/auth/require_account.dart';
 import 'package:lesswrong_app/injection.dart';
 import 'package:lesswrong_app/l10n/l10n.dart';
 import 'package:lesswrong_app/models/models.dart';
+import 'package:lesswrong_app/navigation/link_preview_sheet.dart';
 import 'package:lesswrong_app/navigation/open_link.dart';
 import 'package:lesswrong_app/repositories/repositories.dart';
 import 'package:lesswrong_app/resource/resource.dart';
@@ -127,7 +128,12 @@ class _EventCardState extends State<EventCard> {
               ListTile(
                 leading: const Icon(Icons.link_rounded),
                 title: Text(label),
+                subtitle: switch (Uri.tryParse(url)?.host) {
+                  null || '' => null,
+                  final host => Text(host.replaceFirst('www.', '')),
+                },
                 onTap: () => openLink(context, url),
+                onLongPress: () => showLinkPreview(context, url),
               ),
             if (event.hasRsvps) ...[
               if (going.isNotEmpty)

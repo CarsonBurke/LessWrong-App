@@ -1,5 +1,9 @@
 import 'package:equatable/equatable.dart';
+import 'package:lesswrong_app/audio/speakable.dart';
 import 'package:lesswrong_app/content/model/content_document.dart';
+
+/// A place in a post to start listening from.
+typedef SpokenPlace = ({int block, int? flow, int offset});
 
 /// A sentence to be read aloud, and where it stands in the post.
 class SpokenSentence extends Equatable {
@@ -11,7 +15,7 @@ class SpokenSentence extends Equatable {
     required this.end,
   });
 
-  /// As it is spoken, which can differ from what is written.
+  /// As it is written, except for what cannot be read out as it is.
   final String text;
 
   /// [TextFlow.index], or `null` for words that are not in the post itself.
@@ -23,6 +27,10 @@ class SpokenSentence extends Equatable {
   /// The range of characters within the flow.
   final int start;
   final int end;
+
+  /// Where it stands in the post, if it does.
+  SpokenPlace? get place =>
+      flow == null ? null : (block: block, flow: flow, offset: start);
 
   @override
   List<Object?> get props => [text, flow, block, start, end];
@@ -60,13 +68,21 @@ class SpeechScript {
     ];
     for (final (:flow, :block) in document.flows) {
       if (document.blocks[block] is TableBlock) continue;
-      sentences.addAll(_sentencesOf(flow, block));
+      sentences.addAll(sentencesOf(flow, block));
     }
     return SpeechScript(sentences);
   }
 
+  /// Roughly how long it takes to read [document] aloud, without working out
+  /// its sentences.
+  static Duration estimate(ContentDocument document) => _time(
+    document.flows
+        .where((entry) => document.blocks[entry.block] is! TableBlock)
+        .fold(0, (total, entry) => total + entry.flow.plainText.length),
+  );
+
   /// How much English is read out in a second.
-  static const _charactersPerSecond = 15;
+  static const _charactersPerSecond = 14;
 
   final List<SpokenSentence> sentences;
   final List<int> _starts = [];
@@ -97,8 +113,26 @@ class SpeechScript {
     return low;
   }
 
+  /// Splits words that are not in the post itself.
+  static List<String> split(String text) {
+    final sentences = <String>[];
+    var start = 0;
+    for (final match in _break.allMatches(text)) {
+      if (_abbreviation.hasMatch(text.substring(start, match.start + 1))) {
+        continue;
+      }
+      sentences.add(text.substring(start, match.end).trim());
+      start = match.end;
+    }
+    if (text.substring(start).trim() case final rest when rest.isNotEmpty) {
+      sentences.add(rest);
+    }
+    return sentences;
+  }
+
   /// The first sentence at or after a place in the post.
-  int indexFrom({required int block, int? flow, int offset = 0}) {
+  int indexFrom(SpokenPlace place) {
+    final (:block, :flow, :offset) = place;
     final index = sentences.indexWhere(
       (sentence) => flow == null || sentence.flow == null
           ? sentence.flow != null && sentence.block >= block
@@ -143,7 +177,8 @@ class SpeechScript {
   static final RegExp _spaces = RegExp(r'\s+');
   static final RegExp _word = RegExp('[a-zA-Z0-9]');
 
-  static Iterable<SpokenSentence> _sentencesOf(TextFlow flow, int block) sync* {
+  /// Splits what stands in [flow] into sentences.
+  static Iterable<SpokenSentence> sentencesOf(TextFlow flow, int block) sync* {
     final written = flow.plainText;
     final substitutes = <int, String>{};
     var offset = 0;
@@ -177,7 +212,8 @@ class SpeechScript {
           .replaceAllMapped(_url, (match) => match[1]!)
           .replaceAll(_spaces, ' ')
           .trim();
-      if (!spoken.contains(_word)) return null;
+      // Not a row of asterisks between two sections.
+      if (!speakable(spoken).contains(_word)) return null;
       return SpokenSentence(
         text: spoken,
         flow: flow.index,

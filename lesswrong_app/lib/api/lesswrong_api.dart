@@ -72,6 +72,7 @@ class LessWrongApi {
     String document, {
     Map<String, Object?> variables = const {},
     bool requiresSignIn = true,
+    Duration timeout = _timeout,
   }) async {
     if (requiresSignIn && !isSignedIn) throw const NotSignedInException();
     final answer = await _execute(
@@ -79,6 +80,7 @@ class LessWrongApi {
       variables,
       // Signing in can be tried again without a second thought.
       isChange: requiresSignIn,
+      timeout: timeout,
     );
     return answer.data;
   }
@@ -100,6 +102,31 @@ class LessWrongApi {
     return jsonObjects(decoded);
   }
 
+  /// Fetches JSON that an answer refers to. It can be anywhere, so nothing is
+  /// said about who is asking.
+  Future<Json> fetchFile(String url) async {
+    final uri = Uri.tryParse(url);
+    if (uri == null || !uri.isScheme('https')) {
+      throw const MalformedResponseException('Not a secure address');
+    }
+    final http.Response response;
+    try {
+      response = await _client
+          .get(uri, headers: {'User-Agent': ApiConfig.userAgent})
+          .timeout(_timeout);
+    } on Exception catch (error) {
+      throw NetworkException('$error');
+    }
+    final decoded = await _decode(response);
+    if (response.statusCode != 200 || decoded is! Map) {
+      throw ServerException(
+        response.statusCode,
+        'HTTP ${response.statusCode}',
+      );
+    }
+    return decoded.cast<String, dynamic>();
+  }
+
   void close() => _client.close();
 
   Future<ApiAnswer> _execute(
@@ -108,12 +135,14 @@ class LessWrongApi {
     bool isAllOrNothing = false,
     bool isChange = false,
     Map<String, String> headers = const {},
+    Duration timeout = _timeout,
   }) async {
     final decoded = await _post(
       ApiConfig.graphql,
       {'query': document, 'variables': variables},
       headers: headers,
       isChange: isChange,
+      timeout: timeout,
     );
     if (decoded is! Map) {
       throw const MalformedResponseException('Expected a JSON object');
@@ -141,24 +170,28 @@ class LessWrongApi {
     Object body, {
     Map<String, String> headers = const {},
     bool isChange = false,
+    Duration timeout = _timeout,
   }) async {
+    // The session would go along to wherever a redirect led, and the site has
+    // no reason to send one.
+    final request = http.Request('POST', uri)
+      ..followRedirects = false
+      ..headers.addAll({
+        'Accept': 'application/json',
+        // Matched exactly by the server; a charset parameter, which the client
+        // adds to string bodies, gets the request refused.
+        'Content-Type': 'application/json',
+        'User-Agent': ApiConfig.userAgent,
+        'loginToken': ?token,
+        ...headers,
+      })
+      ..bodyBytes = utf8.encode(jsonEncode(body));
     final http.Response response;
     try {
       response = await _client
-          .post(
-            uri,
-            headers: {
-              'Accept': 'application/json',
-              // Matched exactly by the server; a charset parameter, which
-              // the client adds to string bodies, gets the request refused.
-              'Content-Type': 'application/json',
-              'User-Agent': ApiConfig.userAgent,
-              'loginToken': ?token,
-              ...headers,
-            },
-            body: utf8.encode(jsonEncode(body)),
-          )
-          .timeout(_timeout);
+          .send(request)
+          .then(http.Response.fromStream)
+          .timeout(timeout);
     } on Exception catch (error) {
       throw NetworkException(
         '$error',
@@ -174,7 +207,11 @@ class LessWrongApi {
         retryAfter: seconds == null ? null : Duration(seconds: seconds),
       );
     }
+    return _decode(response);
+  }
 
+  static Future<Object?> _decode(http.Response response) async {
+    final status = response.statusCode;
     // Apollo reports validation failures as 400 with a normal error envelope,
     // so a JSON body is worth reading whatever the status.
     final isJson =

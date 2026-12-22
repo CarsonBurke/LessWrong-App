@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lesswrong_app/api/api.dart';
 import 'package:lesswrong_app/audio/cubit/listening_cubit.dart';
 import 'package:lesswrong_app/audio/media_session.dart';
+import 'package:lesswrong_app/audio/narrated_voice.dart';
 import 'package:lesswrong_app/audio/speech_script.dart';
 import 'package:lesswrong_app/audio/voice.dart';
 import 'package:lesswrong_app/models/models.dart';
@@ -14,6 +15,8 @@ import 'package:lesswrong_app/storage/storage.dart';
 import 'package:mocktail/mocktail.dart';
 
 class _MockPosts extends Mock implements PostsRepository {}
+
+class _MockNarrations extends Mock implements NarrationsRepository {}
 
 class _MockReadings extends Mock implements ReadingStore {}
 
@@ -44,11 +47,15 @@ class _FakeVoice extends Voice {
     required Duration duration,
     required Duration position,
     this.script,
+    this.narrated,
+    this.from,
   }) {
     emit(VoiceState(duration: duration, position: position));
   }
 
   final SpeechScript? script;
+  final NarratedPost? narrated;
+  final SpokenPlace? from;
   bool isDisposed = false;
   double? speed;
 
@@ -95,7 +102,12 @@ void main() {
     html: '<p>First.</p><p>Second.</p>',
   );
 
+  const finley = NarrationVoice(id: 'finley', name: 'Finley');
+  const maisie = NarrationVoice(id: 'maisie', name: 'Maisie');
+
   late _MockPosts posts;
+  const firstReturn = Duration(milliseconds: 100);
+  late _MockNarrations narrations;
   late _MockReadings readings;
   late _FakeSession session;
   late List<_FakeVoice> voices;
@@ -109,6 +121,20 @@ void main() {
 
   setUp(() {
     posts = _MockPosts();
+    narrations = _MockNarrations();
+    when(narrations.voices).thenAnswer((_) async => const [finley, maisie]);
+    when(() => narrations.prepare(any())).thenAnswer(
+      (_) async => const NarrationScript(
+        id: 'script',
+        blocks: [NarratedBlock(speech: 'Words.')],
+        parts: [
+          NarrationPart(id: 'p', startBlock: 0, endBlock: 1, characters: 1000),
+        ],
+      ),
+    );
+    when(
+      () => narrations.existing(any(), any()),
+    ).thenAnswer((_) async => const []);
     readings = _MockReadings();
     session = _FakeSession();
     voices = [];
@@ -129,6 +155,8 @@ void main() {
     ).thenAnswer((_) => Stream.value(const Snapshot(silent)));
     cubit = ListeningCubit(
       posts: posts,
+      narrations: narrations,
+      firstReturn: firstReturn,
       readings: readings,
       session: session,
       speed: 1,
@@ -140,6 +168,22 @@ void main() {
         voices.add(voice);
         return voice;
       },
+      createNarrated:
+          (
+            post, {
+            required speed,
+            startAt = Duration.zero,
+            from,
+          }) {
+            final voice = _FakeVoice(
+              duration: post.duration,
+              position: startAt,
+              narrated: post,
+              from: from,
+            );
+            voices.add(voice);
+            return voice;
+          },
       createSpeech: (script, {required speed, startAt = 0}) {
         final voice = _FakeVoice(
           duration: script.duration,
@@ -164,14 +208,141 @@ void main() {
       ),
     );
     await cubit.start(narrated);
-    expect(cubit.state.isRecording, isTrue);
+    expect(cubit.state.source, VoiceSource.recording);
     expect(cubit.state.voice.isPlaying, isTrue);
     expect(cubit.state.voice.position, const Duration(minutes: 3));
   });
 
-  test('uses the device’s voice to start at a place in the text', () async {
+  test('has the site read what nobody recorded', () async {
+    await cubit.start(silent);
+    expect(cubit.state.source, VoiceSource.narration);
+    expect(cubit.state.voiceId, 'finley');
+    expect(cubit.state.voices, [finley, maisie]);
+    expect(voices.single.narrated!.voiceId, 'finley');
+    expect(cubit.state.voice.isPlaying, isTrue);
+  });
+
+  test('starts at a place in the text in a voice that can', () async {
+    const place = (block: 0, flow: 0, offset: 6);
+    await cubit.start(narrated, from: place);
+    expect(cubit.state.source, VoiceSource.narration);
+    expect(voices.single.from, place);
+  });
+
+  test('keeps to the voice that was chosen', () async {
+    await cubit.start(silent);
+    await cubit.chooseVoice(VoiceSource.narration, voiceId: 'maisie');
+    expect(cubit.state.preferredVoice, 'maisie');
+    expect(voices.first.isDisposed, isTrue);
+    expect(voices.last.narrated!.voiceId, 'maisie');
+
+    await cubit.chooseVoice(VoiceSource.device);
+    expect(voices.last.script, isNotNull);
+    await cubit.start(silent);
+    expect(cubit.state.source, VoiceSource.device);
+    expect(cubit.state.isFallback, isFalse);
+    expect(voices, hasLength(4));
+  });
+
+  test('uses the site’s first voice if the chosen one is gone', () async {
+    await cubit.chooseVoice(VoiceSource.narration, voiceId: 'retired');
+    await cubit.start(silent);
+    expect(cubit.state.voiceId, 'finley');
+  });
+
+  test('the device steps in for what the site does not read', () async {
+    when(
+      () => narrations.prepare(any()),
+    ).thenAnswer((_) async => throw const RequestRejectedException('No'));
+    await cubit.start(silent);
+    expect(cubit.state.source, VoiceSource.device);
+    expect(cubit.state.isFallback, isTrue);
+    expect(cubit.state.voice.isPlaying, isTrue);
+    expect(cubit.state.failures, 0);
+    expect(cubit.state.preferredVoice, isNull);
+  });
+
+  test('the device goes on at the sentence where the site stopped', () async {
+    await cubit.start(silent);
+    voices.single
+      ..emit(
+        voices.single.state.copyWith(
+          sentence: () => const SpokenSentence(
+            text: 'Second.',
+            flow: 1,
+            block: 1,
+            start: 0,
+            end: 7,
+          ),
+        ),
+      )
+      ..fail('offline');
+    await pumpEventQueue();
+    expect(cubit.state.isFallback, isTrue);
+    final voice = voices.last;
+    expect(
+      voice.script!.sentences[voice.script!.indexAt(voice.state.position)].text,
+      'Second.',
+    );
+  });
+
+  test('the site takes over again once it can be reached', () async {
+    var isOnline = false;
+    var attempts = 0;
+    when(() => narrations.prepare(any())).thenAnswer((_) async {
+      attempts++;
+      if (!isOnline) throw const NetworkException('offline');
+      return const NarrationScript(id: 's', blocks: [], parts: []);
+    });
+    Future<void> pass() => Future.delayed(firstReturn * 1.5);
+
+    await cubit.start(silent);
+    await pass();
+    expect(cubit.state.isFallback, isTrue);
+    expect(attempts, 2);
+
+    // Nobody is listening, so there is nothing to see to.
+    await cubit.pause();
+    await pass();
+    await pass();
+    expect(attempts, 2);
+
+    isOnline = true;
+    await cubit.play();
+    await pass();
+    await pass();
+    expect(cubit.state.isFallback, isFalse);
+    expect(cubit.state.source, VoiceSource.narration);
+    expect(cubit.state.voice.isPlaying, isTrue);
+  });
+
+  test('can be paused and resumed while the site prepares', () async {
+    final script = Completer<NarrationScript>();
+    when(() => narrations.prepare(any())).thenAnswer((_) => script.future);
+    final starting = cubit.start(silent);
+    await pumpEventQueue();
+    expect(cubit.state.voice.isLoading, isTrue);
+    await cubit.pause();
+    expect(cubit.state.voice.isPlaying, isFalse);
+    verifyNever(() => readings.saveListenedTo(any(), any()));
+    await cubit.play();
+    expect(cubit.state.voice.isPlaying, isTrue);
+    script.complete(
+      const NarrationScript(
+        id: 's',
+        blocks: [],
+        parts: [
+          NarrationPart(id: 'p', startBlock: 0, endBlock: 0, characters: 9),
+        ],
+      ),
+    );
+    await starting;
+    expect(voices.single.state.isPlaying, isTrue);
+  });
+
+  test('uses the device’s voice at a place in the text if asked to', () async {
+    await cubit.chooseVoice(VoiceSource.device);
     await cubit.start(narrated, from: (block: 0, flow: 0, offset: 6));
-    expect(cubit.state.isRecording, isFalse);
     final voice = voices.single;
     expect(
       voice.script!.sentences[voice.script!.indexAt(voice.state.position)].text,
@@ -207,8 +378,8 @@ void main() {
   test('switches voices at about the same place', () async {
     await cubit.start(narrated);
     await cubit.seek(const Duration(minutes: 5));
-    await cubit.switchVoice();
-    expect(cubit.state.isRecording, isFalse);
+    await cubit.chooseVoice(VoiceSource.device);
+    expect(cubit.state.source, VoiceSource.device);
     expect(cubit.state.voice.isPlaying, isTrue);
     expect(voices.first.isDisposed, isTrue);
     final VoiceState(:position, :duration) = cubit.state.voice;
@@ -219,7 +390,7 @@ void main() {
     await cubit.start(narrated);
     voices.single.fail('offline');
     await pumpEventQueue();
-    expect(cubit.state.isRecording, isFalse);
+    expect(cubit.state.source, VoiceSource.device);
     expect(cubit.state.voice.isPlaying, isTrue);
     expect(cubit.state.failures, 0);
 

@@ -43,12 +43,17 @@ class App extends StatelessWidget {
         create: (_) => SavedPostsCubit(getIt(), imageWidth: _textWidth),
       ),
       BlocProvider(
-        create: (context) => ListeningCubit(
-          posts: getIt(),
-          readings: getIt(),
-          session: getIt(),
-          speed: context.read<SettingsCubit>().state.speechRate,
-        ),
+        create: (context) {
+          final settings = context.read<SettingsCubit>().state;
+          return ListeningCubit(
+            posts: getIt(),
+            narrations: getIt(),
+            readings: getIt(),
+            session: getIt(),
+            speed: settings.speechRate,
+            preferredVoice: settings.narrationVoice,
+          );
+        },
       ),
     ],
     child: const _AppView(),
@@ -151,6 +156,8 @@ class _AppViewState extends State<_AppView> with WidgetsBindingObserver {
   void _open(Uri link) {
     final context = rootNavigatorKey.currentContext;
     if (context == null) return;
+    // A sheet belongs to the page it was opened on.
+    Navigator.of(context).popUntil((route) => route is! PopupRoute);
     final location = SiteLinks.resolve(link);
     if (location == null) {
       unawaited(openInBrowser(context, link));
@@ -168,7 +175,10 @@ class _AppViewState extends State<_AppView> with WidgetsBindingObserver {
 
   void _onListening(BuildContext context, ListeningState state) {
     context.read<SettingsCubit>().update(
-      (settings) => settings.copyWith(speechRate: state.speed),
+      (settings) => settings.copyWith(
+        speechRate: state.speed,
+        narrationVoice: state.preferredVoice,
+      ),
     );
     // A post heard counts as a post read.
     if (state.post case final post?) {
@@ -241,6 +251,7 @@ class _AppViewState extends State<_AppView> with WidgetsBindingObserver {
             listenWhen: (previous, current) =>
                 previous.speed != current.speed ||
                 previous.failures != current.failures ||
+                previous.preferredVoice != current.preferredVoice ||
                 previous.post?.id != current.post?.id,
             listener: _onListening,
           ),

@@ -50,6 +50,9 @@ Future<void> configureDependencies({
     ..registerSingleton(UsersRepository(getIt(), getIt()))
     ..registerSingleton(SubscriptionsRepository(getIt(), getIt()))
     ..registerSingleton(GroupsRepository(getIt()))
+    ..registerSingleton(
+      NarrationsRepository(getIt(), getIt(), NarrationCache()),
+    )
     ..registerSingleton(InboxRepository(getIt(), getIt()))
     ..registerSingleton(SearchRepository(getIt()))
     ..registerSingleton(VotesRepository(getIt()))
@@ -58,6 +61,7 @@ Future<void> configureDependencies({
       AuthRepository(
         api: getIt(),
         cache: getIt(),
+        searches: getIt(),
         secureStorage: AuthRepository.secureStorage,
         preferences: preferences,
         webSession: getIt(),

@@ -2,25 +2,34 @@ import 'dart:async';
 
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lesswrong_app/audio/cubit/listening_cubit.dart';
+import 'package:lesswrong_app/audio/speech_script.dart';
+import 'package:lesswrong_app/content/model/content_document.dart';
 import 'package:lesswrong_app/l10n/l10n.dart';
 import 'package:lesswrong_app/models/models.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Starts reading a post aloud, or pauses it.
 class ListenButton extends StatelessWidget {
-  const ListenButton(this.detail, {this.sequenceId, super.key});
+  const ListenButton(
+    this.detail, {
+    required this.document,
+    this.sequenceId,
+    super.key,
+  });
 
   final PostDetail detail;
+
+  /// The post's text, once it has been read.
+  final ContentDocument? document;
   final String? sequenceId;
 
-  /// How fast a voice reads. Silent reading is a good deal faster.
-  static const _wordsPerMinute = 165;
-
-  int get _minutes {
-    final post = detail.post;
-    return post.narration?.duration.inMinutes ??
-        (post.wordCount ?? 0) ~/ _wordsPerMinute;
-  }
+  int get _minutes =>
+      (detail.post.narration?.duration ??
+              switch (document) {
+                final document? => SpeechScript.estimate(document),
+                null => Duration.zero,
+              })
+          .inMinutes;
 
   @override
   Widget build(BuildContext context) {

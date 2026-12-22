@@ -5,6 +5,7 @@ import 'package:lesswrong_app/audio/cubit/listening_cubit.dart';
 import 'package:lesswrong_app/audio/media_session.dart';
 import 'package:lesswrong_app/audio/widgets/listening_dock.dart';
 import 'package:lesswrong_app/l10n/l10n.dart';
+import 'package:lesswrong_app/models/models.dart';
 import 'package:lesswrong_app/navigation/open_link.dart';
 import 'package:lesswrong_app/theme/theme.dart';
 import 'package:lesswrong_app/widgets/widgets.dart';
@@ -86,14 +87,14 @@ class _Controls extends StatelessWidget {
           ),
         ),
         const SizedBox(height: AppSpacing.lg),
-        if (sentence?.flow != null)
+        if (sentence != null)
           // Of fixed height, so that the controls stay under the thumb.
           SizedBox(
             height: MediaQuery.textScalerOf(context).scale(104),
             child: Align(
               alignment: Alignment.topLeft,
               child: Text(
-                sentence!.text,
+                sentence.text,
                 maxLines: 4,
                 overflow: TextOverflow.ellipsis,
                 style: ContentTheme.of(context).small.body,
@@ -138,15 +139,7 @@ class _Controls extends StatelessWidget {
         const SizedBox(height: AppSpacing.md),
         _Speeds(selected: state.speed, onSelected: listening.setSpeed),
         const Divider(height: AppSpacing.xl),
-        if (post.narration != null)
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            secondary: const Icon(Icons.record_voice_over_outlined),
-            title: Text(l10n.listenRecording),
-            subtitle: Text(l10n.listenRecordingDescription),
-            value: state.isRecording,
-            onChanged: (_) => unawaited(listening.switchVoice()),
-          ),
+        _VoiceTile(state),
         _SleepTile(timer: state.sleepTimer, onChanged: listening.setSleepTimer),
         ListTile(
           contentPadding: EdgeInsets.zero,
@@ -281,6 +274,94 @@ class _Speeds extends StatelessWidget {
 /// `1×` or `1.25×`.
 String formatSpeed(double speed) =>
     '${speed == speed.roundToDouble() ? speed.round() : speed}×';
+
+class _VoiceTile extends StatelessWidget {
+  const _VoiceTile(this.state);
+
+  final ListeningState state;
+
+  /// What is reading, which need not be what was asked for.
+  String _current(AppLocalizations l10n) => switch (state.source) {
+    VoiceSource.recording => l10n.voiceRecording,
+    VoiceSource.device => l10n.voiceDevice,
+    VoiceSource.narration when state.voiceId == NarrationVoice.authorId =>
+      l10n.voiceAuthor,
+    VoiceSource.narration =>
+      state.voices
+              .where((voice) => voice.id == state.voiceId)
+              .firstOrNull
+              ?.name ??
+          '',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: const Icon(Icons.record_voice_over_outlined),
+      title: Text(l10n.voice),
+      subtitle: state.isFallback ? Text(l10n.voiceFallback) : null,
+      trailing: Text(_current(l10n)),
+      onTap: () => unawaited(_choose(context)),
+    );
+  }
+
+  Future<void> _choose(BuildContext context) async {
+    final listening = context.read<ListeningCubit>();
+    // Usually known by now, unless the device has done all the reading.
+    if (state.voices.isEmpty) await listening.refreshVoices();
+    if (!context.mounted) return;
+    final l10n = context.l10n;
+    final now = listening.state;
+    SheetAction option(
+      String label,
+      String hint,
+      VoiceSource source, [
+      String? voiceId,
+    ]) {
+      final isSelected =
+          now.source == source &&
+          (source != VoiceSource.narration || now.voiceId == voiceId);
+      return SheetAction(
+        icon: isSelected
+            ? Icons.radio_button_checked_rounded
+            : Icons.radio_button_off_rounded,
+        label: label,
+        hint: hint,
+        onSelected: () =>
+            unawaited(listening.chooseVoice(source, voiceId: voiceId)),
+      );
+    }
+
+    await showActionSheet(
+      context,
+      actions: [
+        if (now.post?.narration != null)
+          option(
+            l10n.voiceRecording,
+            l10n.voiceRecordingHint,
+            VoiceSource.recording,
+          ),
+        for (final voice in now.voices)
+          option(
+            voice.name,
+            voice.description,
+            VoiceSource.narration,
+            voice.id,
+          ),
+        if (now.voices.isNotEmpty)
+          option(
+            l10n.voiceAuthor,
+            l10n.voiceAuthorHint,
+            VoiceSource.narration,
+            NarrationVoice.authorId,
+          ),
+        option(l10n.voiceDevice, l10n.voiceDeviceHint, VoiceSource.device),
+      ],
+    );
+  }
+}
 
 class _SleepTile extends StatelessWidget {
   const _SleepTile({required this.timer, required this.onChanged});

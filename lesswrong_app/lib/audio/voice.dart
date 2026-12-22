@@ -31,14 +31,14 @@ class VoiceState extends Equatable {
     bool? isFinished,
     Duration? position,
     Duration? duration,
-    SpokenSentence? sentence,
+    SpokenSentence? Function()? sentence,
   }) => VoiceState(
     isPlaying: isPlaying ?? this.isPlaying,
     isLoading: isLoading ?? this.isLoading,
     isFinished: isFinished ?? this.isFinished,
     position: position ?? this.position,
     duration: duration ?? this.duration,
-    sentence: sentence ?? this.sentence,
+    sentence: sentence == null ? this.sentence : sentence(),
   );
 
   @override

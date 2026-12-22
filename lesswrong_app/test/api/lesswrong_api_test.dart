@@ -39,6 +39,23 @@ void main() {
     expect(requests.single.headers['content-type'], 'application/json');
   });
 
+  test('the session does not follow a redirect elsewhere', () async {
+    respond = (_) => http.Response(
+      '',
+      303,
+      headers: {'location': 'https://elsewhere.example/'},
+    );
+    api.token = 'token';
+    await expectLater(api.query('{ a }'), throwsA(isA<ServerException>()));
+    expect(requests.every((request) => !request.followRedirects), isTrue);
+  });
+
+  test('pictures are never fetched in the clear', () {
+    expect(ApiConfig.mediaUrl('HTTP://a.b/c.png'), 'https://a.b/c.png');
+    expect(ApiConfig.mediaUrl('//a.b/c.png'), 'https://a.b/c.png');
+    expect(ApiConfig.mediaUrl('https://a.b/http://c'), 'https://a.b/http://c');
+  });
+
   test('reads are repeated once, changes never', () async {
     respond = (attempt) => attempt == 1
         ? throw http.ClientException('dropped')

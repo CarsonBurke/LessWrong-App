@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -12,6 +13,8 @@ import 'support/schema_validator.dart';
 import 'support/test_database.dart';
 
 /// Runs every request the app can make past LessWrong's real schema.
+class _NoFiles extends Fake implements BaseCacheManager {}
+
 void main() {
   final validator = SchemaValidator.load();
   late List<String> requests;
@@ -260,6 +263,16 @@ void main() {
       () => users.updateUser('u', {
         'frontpageFilterSettings': const FilterSettings().toJson(),
       }),
+    ]);
+  });
+
+  test('narrations', () async {
+    final narrations = NarrationsRepository(api, cached, _NoFiles());
+    await check([
+      narrations.voices,
+      () => narrations.prepare('p'),
+      () => narrations.existing('s', NarrationVoice.authorId),
+      () => narrations.generate('n', NarrationVoice.authorId),
     ]);
   });
 

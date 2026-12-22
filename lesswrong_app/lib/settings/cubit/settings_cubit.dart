@@ -23,6 +23,7 @@ class AppSettings extends Equatable {
     this.showImages = true,
     this.backgroundNotifications = false,
     this.speechRate = 1,
+    this.narrationVoice,
     this.filterSettings = const FilterSettings(),
   });
 
@@ -52,6 +53,7 @@ class AppSettings extends Equatable {
       showImages: json['showImages'] != false,
       backgroundNotifications: json.boolean('backgroundNotifications'),
       speechRate: json.doubleOrNull('speechRate') ?? defaults.speechRate,
+      narrationVoice: json.stringOrNull('narrationVoice'),
       filterSettings: switch (json.object('filterSettings')) {
         final settings? => FilterSettings.fromJson(settings),
         null => defaults.filterSettings,
@@ -67,6 +69,9 @@ class AppSettings extends Equatable {
   final bool showImages;
   final bool backgroundNotifications;
   final double speechRate;
+
+  /// See `ListeningState.preferredVoice`.
+  final String? narrationVoice;
 
   /// Topic weights for reading signed out. An account has its own.
   final FilterSettings filterSettings;
@@ -85,6 +90,7 @@ class AppSettings extends Equatable {
     'showImages': showImages,
     'backgroundNotifications': backgroundNotifications,
     'speechRate': speechRate,
+    'narrationVoice': ?narrationVoice,
     'filterSettings': filterSettings.toJson(),
   };
 
@@ -97,6 +103,7 @@ class AppSettings extends Equatable {
     bool? showImages,
     bool? backgroundNotifications,
     double? speechRate,
+    String? narrationVoice,
     FilterSettings? filterSettings,
   }) => AppSettings(
     theme: theme ?? this.theme,
@@ -108,6 +115,7 @@ class AppSettings extends Equatable {
     backgroundNotifications:
         backgroundNotifications ?? this.backgroundNotifications,
     speechRate: speechRate ?? this.speechRate,
+    narrationVoice: narrationVoice ?? this.narrationVoice,
     filterSettings: filterSettings ?? this.filterSettings,
   );
 
@@ -121,6 +129,7 @@ class AppSettings extends Equatable {
     showImages,
     backgroundNotifications,
     speechRate,
+    narrationVoice,
     filterSettings,
   ];
 }

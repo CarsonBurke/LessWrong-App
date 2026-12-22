@@ -119,12 +119,14 @@ class _MiniPlayer extends StatelessWidget {
                             style: theme.textTheme.titleSmall,
                           ),
                           Text(
-                            l10n.listenRemaining(
-                              formatPlayTime(
-                                (voice.duration - voice.position) *
-                                    (1 / state.speed),
-                              ),
-                            ),
+                            total == 0
+                                ? l10n.listenPreparing
+                                : l10n.listenRemaining(
+                                    formatPlayTime(
+                                      (voice.duration - voice.position) *
+                                          (1 / state.speed),
+                                    ),
+                                  ),
                             style: theme.textTheme.bodySmall,
                           ),
                         ],

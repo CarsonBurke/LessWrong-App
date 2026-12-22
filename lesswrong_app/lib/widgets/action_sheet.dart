@@ -7,11 +7,13 @@ class SheetAction {
     required this.icon,
     required this.label,
     required this.onSelected,
+    this.hint,
     this.isDestructive = false,
   });
 
   final IconData icon;
   final String label;
+  final String? hint;
   final VoidCallback onSelected;
   final bool isDestructive;
 }
@@ -53,6 +55,7 @@ Future<void> showActionSheet(
                         ? TextStyle(color: colors.error)
                         : null,
                   ),
+                  subtitle: action.hint == null ? null : Text(action.hint!),
                   onTap: () {
                     Navigator.pop(context);
                     action.onSelected();

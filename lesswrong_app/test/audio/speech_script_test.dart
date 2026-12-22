@@ -89,13 +89,19 @@ void main() {
         '<p>One. Two.</p><pre>code</pre><p>Three.</p>',
         title: 'Title',
       );
-      expect(read.sentences[read.indexFrom(block: 0)].text, 'One.');
-      expect(read.sentences[read.indexFrom(block: 1)].text, 'Three.');
       expect(
-        read.sentences[read.indexFrom(block: 0, flow: 0, offset: 6)].text,
+        read.sentences[read.indexFrom((block: 0, flow: null, offset: 0))].text,
+        'One.',
+      );
+      expect(
+        read.sentences[read.indexFrom((block: 1, flow: null, offset: 0))].text,
+        'Three.',
+      );
+      expect(
+        read.sentences[read.indexFrom((block: 0, flow: 0, offset: 6))].text,
         'Two.',
       );
-      expect(read.indexFrom(block: 9), 0);
+      expect(read.indexFrom((block: 9, flow: null, offset: 0)), 0);
     },
   );
 
@@ -103,5 +109,15 @@ void main() {
     final read = script('<p>One. Two. Three.</p><p>Four.</p>');
     expect(read.endOfPassage(1), 3);
     expect(read.endOfPassage(3), 4);
+  });
+
+  test('guesses about how long it takes without working it all out', () {
+    final document = ContentParser.parse(
+      '<p>${'One of many sentences here. ' * 80}</p>'
+      '<table><tr><td>${'Not read. ' * 200}</td></tr></table>',
+    );
+    final guess = SpeechScript.estimate(document).inSeconds;
+    expect(guess, closeTo(SpeechScript.of(document).duration.inSeconds, 25));
+    expect(guess, greaterThan(100));
   });
 }

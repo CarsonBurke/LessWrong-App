@@ -4,6 +4,7 @@ import 'package:bloc/bloc.dart';
 import 'package:equatable/equatable.dart';
 import 'package:lesswrong_app/api/api.dart';
 import 'package:lesswrong_app/audio/media_session.dart';
+import 'package:lesswrong_app/audio/narrated_voice.dart';
 import 'package:lesswrong_app/audio/recorded_voice.dart';
 import 'package:lesswrong_app/audio/speech_script.dart';
 import 'package:lesswrong_app/audio/speech_voice.dart';
@@ -14,8 +15,17 @@ import 'package:lesswrong_app/repositories/repositories.dart';
 import 'package:lesswrong_app/resource/snapshot.dart';
 import 'package:lesswrong_app/storage/storage.dart';
 
-/// A place in a post to start listening from.
-typedef SpokenPlace = ({int block, int? flow, int offset});
+/// Who reads a post aloud.
+enum VoiceSource {
+  /// Somebody who recorded it for the site.
+  recording,
+
+  /// One of the site's own voices.
+  narration,
+
+  /// The speech engine of this device, which needs no connection.
+  device,
+}
 
 /// When to fall silent without being told.
 sealed class SleepTimer extends Equatable {
@@ -44,7 +54,11 @@ class ListeningState extends Equatable {
     required this.speed,
     this.detail,
     this.sequenceId,
-    this.isRecording = false,
+    this.preferredVoice,
+    this.voices = const [],
+    this.source = VoiceSource.device,
+    this.voiceId,
+    this.isFallback = false,
     this.voice = const VoiceState(),
     this.sleepTimer,
     this.failures = 0,
@@ -56,8 +70,24 @@ class ListeningState extends Equatable {
   /// The sequence being listened through, one post after another.
   final String? sequenceId;
 
-  /// Whether this is a recorded narration rather than the device's own voice.
-  final bool isRecording;
+  /// What stands for the device's own voice in [preferredVoice].
+  static const deviceVoice = 'device';
+
+  /// The voice the listener wants for posts nobody has recorded:
+  /// [deviceVoice], or the id of one of the site's. `null` if they never chose.
+  final String? preferredVoice;
+
+  /// The site's voices, once they are known.
+  final List<NarrationVoice> voices;
+
+  final VoiceSource source;
+
+  /// Which of the site's voices is reading, for [VoiceSource.narration].
+  final String? voiceId;
+
+  /// Whether the device had to step in because the site's narration could not
+  /// be had.
+  final bool isFallback;
   final VoiceState voice;
   final double speed;
   final SleepTimer? sleepTimer;
@@ -71,7 +101,11 @@ class ListeningState extends Equatable {
 
   ListeningState copyWith({
     PostDetail? detail,
-    bool? isRecording,
+    String? preferredVoice,
+    List<NarrationVoice>? voices,
+    VoiceSource? source,
+    String? voiceId,
+    bool? isFallback,
     VoiceState? voice,
     double? speed,
     SleepTimer? Function()? sleepTimer,
@@ -79,7 +113,11 @@ class ListeningState extends Equatable {
   }) => ListeningState(
     detail: detail ?? this.detail,
     sequenceId: sequenceId,
-    isRecording: isRecording ?? this.isRecording,
+    preferredVoice: preferredVoice ?? this.preferredVoice,
+    voices: voices ?? this.voices,
+    source: source ?? this.source,
+    voiceId: voiceId ?? this.voiceId,
+    isFallback: isFallback ?? this.isFallback,
     voice: voice ?? this.voice,
     speed: speed ?? this.speed,
     sleepTimer: sleepTimer == null ? this.sleepTimer : sleepTimer(),
@@ -90,7 +128,11 @@ class ListeningState extends Equatable {
   List<Object?> get props => [
     detail,
     sequenceId,
-    isRecording,
+    preferredVoice,
+    voices,
+    source,
+    voiceId,
+    isFallback,
     voice,
     speed,
     sleepTimer,
@@ -98,10 +140,23 @@ class ListeningState extends Equatable {
   ];
 }
 
+/// Where to begin: at a place in the post if it is known, or else at a time,
+/// given how long all of it takes.
+typedef _Beginning = ({
+  SpokenPlace? place,
+  Duration Function(Duration duration) position,
+});
+
 typedef RecordedVoiceFactory = Voice Function(
   Narration narration, {
   required double speed,
   Duration startAt,
+});
+typedef NarratedVoiceFactory = Voice Function(
+  NarratedPost post, {
+  required double speed,
+  Duration startAt,
+  SpokenPlace? from,
 });
 typedef SpeechVoiceFactory = Voice Function(
   SpeechScript script, {
@@ -113,24 +168,35 @@ typedef SpeechVoiceFactory = Voice Function(
 class ListeningCubit extends Cubit<ListeningState> implements MediaControls {
   ListeningCubit({
     required this._posts,
+    required this._narrations,
     required this._readings,
     required this._session,
     required double speed,
+    String? preferredVoice,
+    this._firstReturn = const Duration(minutes: 1),
     this._createRecorded = RecordedVoice.new,
+    this._createNarrated = NarratedVoice.new,
     this._createSpeech = SpeechVoice.new,
-  }) : super(ListeningState(speed: speed));
+  }) : super(ListeningState(speed: speed, preferredVoice: preferredVoice));
 
   static const speeds = [0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0];
 
   final PostsRepository _posts;
+  final NarrationsRepository _narrations;
   final ReadingStore _readings;
   final MediaSession _session;
   final RecordedVoiceFactory _createRecorded;
+  final NarratedVoiceFactory _createNarrated;
   final SpeechVoiceFactory _createSpeech;
 
   Voice? _voice;
   StreamSubscription<VoiceState>? _subscription;
   Timer? _sleep;
+
+  /// When to see whether the site can take over from the device again.
+  Timer? _return;
+  final Duration _firstReturn;
+  late Duration _returnDelay = _firstReturn;
 
   /// Counts what was asked for, so that a slow start gives way to whatever
   /// came after it.
@@ -141,10 +207,11 @@ class ListeningCubit extends Cubit<ListeningState> implements MediaControls {
   Duration _savedPosition = Duration.zero;
   int? _savedBlock;
 
-  /// Reads out [detail], from [from] if given.
+  /// Reads out [detail], from [from] if given and otherwise from where it was
+  /// last listened to.
   ///
-  /// A narration is preferred when the post has one, except for starting at a
-  /// particular place, since nobody knows where that is in the recording.
+  /// A recording is preferred when the post has one, except for starting at a
+  /// particular place, since nobody knows where that is in it.
   Future<void> start(
     PostDetail detail, {
     String? sequenceId,
@@ -152,55 +219,126 @@ class ListeningCubit extends Cubit<ListeningState> implements MediaControls {
   }) async {
     final request = ++_request;
     _isWanted = true;
+    _returnDelay = _firstReturn;
     await _silence();
     if (request != _request) return;
-    final narration = detail.post.narration;
-    final isRecording = narration != null && from == null;
+    final recording = detail.post.narration;
     emit(
       ListeningState(
         detail: detail,
         sequenceId: sequenceId,
-        isRecording: isRecording,
+        preferredVoice: state.preferredVoice,
+        voices: state.voices,
         speed: state.speed,
         sleepTimer: state.sleepTimer,
         failures: state.failures,
         voice: VoiceState(
           isPlaying: true,
           isLoading: true,
-          duration: narration?.duration ?? Duration.zero,
+          duration: recording?.duration ?? Duration.zero,
         ),
       ),
     );
-    if (isRecording) {
-      final reading = await _readings.read(detail.post.id);
-      if (request != _request) return;
-      await _begin(
-        _createRecorded(
-          narration,
-          speed: state.speed,
-          startAt: reading?.listenedTo ?? Duration.zero,
-        ),
-        request,
-      );
-    } else {
-      await _beginSpeech(
-        detail,
-        request,
-        (script) => from == null
-            ? 0
-            : script.indexFrom(
-                block: from.block,
-                flow: from.flow,
-                offset: from.offset,
-              ),
-      );
+    final reading = from == null ? await _readings.read(detail.post.id) : null;
+    if (request != _request) return;
+    await _beginFrom(
+      _preferredSource(detail, isAnywhere: from == null),
+      (
+        place: from,
+        position: (_) => reading?.listenedTo ?? Duration.zero,
+      ),
+      request,
+    );
+  }
+
+  VoiceSource _preferredSource(PostDetail detail, {required bool isAnywhere}) =>
+      isAnywhere && detail.post.narration != null
+      ? VoiceSource.recording
+      : state.preferredVoice == ListeningState.deviceVoice
+      ? VoiceSource.device
+      : VoiceSource.narration;
+
+  /// Has the post read by [source], or by the device if the site cannot.
+  Future<void> _beginFrom(
+    VoiceSource source,
+    _Beginning beginning,
+    int request, {
+    bool isFallback = false,
+  }) async {
+    final detail = state.detail!;
+    emit(state.copyWith(source: source, isFallback: isFallback));
+    switch (source) {
+      case VoiceSource.recording:
+        final narration = detail.post.narration!;
+        await _begin(
+          _createRecorded(
+            narration,
+            speed: state.speed,
+            startAt: beginning.position(narration.duration),
+          ),
+          request,
+        );
+      case VoiceSource.narration:
+        final NarratedPost post;
+        try {
+          post = await _openNarration(detail);
+        } on ApiException catch (error) {
+          if (request != _request) return;
+          await _beginFrom(
+            VoiceSource.device,
+            beginning,
+            request,
+            isFallback: true,
+          );
+          if (error.isRetryable) _returnLater();
+          return;
+        }
+        if (request != _request) return;
+        emit(state.copyWith(voiceId: post.voiceId));
+        await _begin(
+          _createNarrated(
+            post,
+            speed: state.speed,
+            startAt: beginning.position(post.duration),
+            from: beginning.place,
+          ),
+          request,
+        );
+      case VoiceSource.device:
+        await _beginSpeech(detail, beginning, request);
+    }
+  }
+
+  Future<NarratedPost> _openNarration(PostDetail detail) async {
+    final voices = await _loadVoices();
+    final preferred = state.preferredVoice;
+    final isOffered =
+        preferred == NarrationVoice.authorId ||
+        voices.any((voice) => voice.id == preferred);
+    final voiceId = isOffered ? preferred : voices.firstOrNull?.id;
+    if (voiceId == null) throw const NotFoundException();
+    return NarratedPost.open(_narrations, detail, voiceId: voiceId);
+  }
+
+  Future<List<NarrationVoice>> _loadVoices() async {
+    final voices = await _narrations.voices();
+    if (!isClosed) emit(state.copyWith(voices: voices));
+    return voices;
+  }
+
+  /// Finds out which voices there are to choose from.
+  Future<void> refreshVoices() async {
+    try {
+      await _loadVoices();
+    } on ApiException {
+      // The ones known already will do.
     }
   }
 
   Future<void> _beginSpeech(
     PostDetail detail,
+    _Beginning beginning,
     int request,
-    int Function(SpeechScript script) startAt,
   ) async {
     final document = await ContentParser.parseAsync(detail.html);
     if (request != _request) return;
@@ -210,7 +348,14 @@ class ListeningCubit extends Cubit<ListeningState> implements MediaControls {
       title: [detail.post.title, ?author].join('. '),
     );
     await _begin(
-      _createSpeech(script, speed: state.speed, startAt: startAt(script)),
+      _createSpeech(
+        script,
+        speed: state.speed,
+        startAt: switch (beginning.place) {
+          final place? => script.indexFrom(place),
+          null => script.indexAt(beginning.position(script.duration)),
+        },
+      ),
       request,
     );
   }
@@ -290,13 +435,11 @@ class ListeningCubit extends Cubit<ListeningState> implements MediaControls {
   /// Keeps the place, so that reading or listening can pick up from here.
   void _remember({bool isFinal = false}) {
     final post = state.post;
-    if (post == null) return;
+    // Before there is a voice, there is no place to speak of.
+    if (post == null || _voice == null) return;
     final voice = state.voice;
-    if (state.isRecording) {
-      final moved = (voice.position - _savedPosition).abs();
-      final isWorthwhile =
-          isFinal || voice.isFinished || moved >= const Duration(seconds: 10);
-      if (!isWorthwhile) return;
+    final moved = (voice.position - _savedPosition).abs();
+    if (isFinal || voice.isFinished || moved >= const Duration(seconds: 10)) {
       _savedPosition = voice.position;
       unawaited(
         _readings.saveListenedTo(
@@ -304,7 +447,6 @@ class ListeningCubit extends Cubit<ListeningState> implements MediaControls {
           voice.isFinished ? Duration.zero : voice.position,
         ),
       );
-      return;
     }
     final sentence = voice.sentence;
     if (sentence?.flow == null || sentence!.block == _savedBlock) return;
@@ -312,10 +454,7 @@ class ListeningCubit extends Cubit<ListeningState> implements MediaControls {
     unawaited(
       _readings.savePosition(
         post.id,
-        ReadingPosition(
-          block: sentence.block,
-          fraction: _fraction,
-        ),
+        ReadingPosition(block: sentence.block, fraction: _fraction),
       ),
     );
   }
@@ -400,11 +539,10 @@ class ListeningCubit extends Cubit<ListeningState> implements MediaControls {
   }
 
   Future<void> _onFailure() async {
-    // Without a connection there is no recording, but there is still a voice.
-    if (state.isRecording) {
-      final wasWanted = _isWanted;
-      emit(state.copyWith(voice: state.voice.copyWith(isPlaying: wasWanted)));
-      await switchVoice();
+    // Without a connection there is still the device's own voice.
+    if (state.source != VoiceSource.device) {
+      await _switchTo(VoiceSource.device, isFallback: true);
+      _returnLater();
       return;
     }
     emit(
@@ -416,35 +554,70 @@ class ListeningCubit extends Cubit<ListeningState> implements MediaControls {
     _show();
   }
 
-  /// Changes between the narration and the device's voice, at about the same
-  /// place.
-  Future<void> switchVoice() async {
-    final detail = state.detail;
-    final narration = detail?.post.narration;
-    if (detail == null || narration == null) return;
-    final request = ++_request;
-    final fraction = _fraction;
-    _isWanted = state.voice.isPlaying;
-    final toRecording = !state.isRecording;
-    await _silence();
-    if (request != _request) return;
-    emit(state.copyWith(isRecording: toRecording));
-    if (toRecording) {
-      await _begin(
-        _createRecorded(
-          narration,
-          speed: state.speed,
-          startAt: narration.duration * fraction,
+  /// Hands back to the site once it can be reached, trying less and less often
+  /// in case that is not what the trouble was.
+  void _returnLater() {
+    _return?.cancel();
+    _return = Timer(_returnDelay, () => unawaited(_tryReturn()));
+  }
+
+  Future<void> _tryReturn() async {
+    final post = state.post;
+    final request = _request;
+    if (post == null || !state.isFallback || !state.voice.isPlaying) return;
+    _returnDelay *= 2;
+    try {
+      await _narrations.prepare(post.id);
+    } on ApiException catch (error) {
+      if (request == _request && error.isRetryable) _returnLater();
+      return;
+    }
+    if (request == _request && state.voice.isPlaying) {
+      await _switchTo(VoiceSource.narration);
+    }
+  }
+
+  /// Has somebody else go on reading, and later posts too unless it is about
+  /// the recording of this one.
+  Future<void> chooseVoice(VoiceSource source, {String? voiceId}) async {
+    if (source != VoiceSource.recording) {
+      emit(
+        state.copyWith(
+          preferredVoice: source == VoiceSource.device
+              ? ListeningState.deviceVoice
+              : voiceId,
         ),
-        request,
-      );
-    } else {
-      await _beginSpeech(
-        detail,
-        request,
-        (script) => script.indexAt(script.duration * fraction),
       );
     }
+    final isSame =
+        source == state.source &&
+        (source != VoiceSource.narration || voiceId == state.voiceId);
+    if (state.detail != null && !isSame) await _switchTo(source);
+  }
+
+  /// Goes on in another voice at the same place, or about the same if only
+  /// the time is known.
+  Future<void> _switchTo(
+    VoiceSource source, {
+    bool isFallback = false,
+  }) async {
+    final request = ++_request;
+    final fraction = _fraction;
+    final place = state.voice.sentence?.place;
+    _isWanted = state.voice.isPlaying;
+    emit(
+      state.copyWith(
+        voice: state.voice.copyWith(isLoading: _isWanted),
+      ),
+    );
+    await _silence();
+    if (request != _request) return;
+    await _beginFrom(
+      source,
+      (place: place, position: (duration) => duration * fraction),
+      request,
+      isFallback: isFallback,
+    );
   }
 
   Future<void> toggle() => state.voice.isPlaying ? pause() : play();
@@ -452,9 +625,21 @@ class ListeningCubit extends Cubit<ListeningState> implements MediaControls {
   @override
   Future<void> play() async {
     final voice = _voice;
-    if (voice == null || state.voice.isPlaying) return;
+    if (state.voice.isPlaying) return;
     _isWanted = true;
+    if (voice == null) {
+      // It is still being prepared, and starts once it is there.
+      if (state.detail != null) {
+        emit(
+          state.copyWith(
+            voice: state.voice.copyWith(isPlaying: true, isLoading: true),
+          ),
+        );
+      }
+      return;
+    }
     if (state.voice.isFinished) await voice.seek(Duration.zero);
+    if (state.isFallback) _returnLater();
     await _play(voice, _request);
   }
 
@@ -489,13 +674,6 @@ class ListeningCubit extends Cubit<ListeningState> implements MediaControls {
   @override
   Future<void> skip(Duration amount) => seek(state.voice.position + amount);
 
-  /// Moves a device voice to a place in the post.
-  Future<void> readFrom(SpokenPlace place) async {
-    if (state.detail case final detail?) {
-      await start(detail, sequenceId: state.sequenceId, from: place);
-    }
-  }
-
   @override
   Future<void> setSpeed(double speed) async {
     emit(state.copyWith(speed: speed));
@@ -519,8 +697,16 @@ class ListeningCubit extends Cubit<ListeningState> implements MediaControls {
   Future<void> dismiss() async {
     _request++;
     _sleep?.cancel();
+    _return?.cancel();
     final silence = _silence();
-    emit(ListeningState(speed: state.speed, failures: state.failures));
+    emit(
+      ListeningState(
+        speed: state.speed,
+        preferredVoice: state.preferredVoice,
+        voices: state.voices,
+        failures: state.failures,
+      ),
+    );
     await silence;
     await _session.deactivate();
   }
@@ -539,6 +725,7 @@ class ListeningCubit extends Cubit<ListeningState> implements MediaControls {
   Future<void> close() async {
     _request++;
     _sleep?.cancel();
+    _return?.cancel();
     await _silence();
     await super.close();
   }

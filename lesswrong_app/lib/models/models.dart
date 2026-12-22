@@ -4,6 +4,7 @@ export 'comment_tree.dart';
 export 'current_user.dart';
 export 'inbox.dart';
 export 'local_group.dart';
+export 'narration.dart';
 export 'post.dart';
 export 'prediction.dart';
 export 'sequence.dart';

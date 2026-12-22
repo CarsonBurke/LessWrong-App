@@ -236,16 +236,17 @@ class ReaderBottomBar extends StatelessWidget {
           size: 44,
         ),
         const Spacer(),
-        IconButton(
-          tooltip: isSaved ? l10n.savedRemove : l10n.saveOffline,
-          icon: Icon(
-            isSaved
-                ? Icons.download_done_rounded
-                : Icons.download_for_offline_outlined,
+        if (!post.isDraft)
+          IconButton(
+            tooltip: isSaved ? l10n.savedRemove : l10n.saveOffline,
+            icon: Icon(
+              isSaved
+                  ? Icons.download_done_rounded
+                  : Icons.download_for_offline_outlined,
+            ),
+            color: isSaved ? colors.primary : colors.onSurfaceVariant,
+            onPressed: () => toggleSaved(context, post),
           ),
-          color: isSaved ? colors.primary : colors.onSurfaceVariant,
-          onPressed: () => toggleSaved(context, post),
-        ),
         IconButton(
           tooltip: isBookmarked ? l10n.bookmarkRemove : l10n.bookmarkAdd,
           icon: Icon(

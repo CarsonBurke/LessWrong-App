@@ -597,7 +597,7 @@
   "profileWebsite": "Website",
   "signOut": "Sign out",
   "signOutTitle": "Sign out?",
-  "signOutMessage": "Posts saved for offline and anything you have not sent yet stay on this device.",
+  "signOutMessage": "Posts saved for offline, your reading history and anything you have not sent yet stay on this device.",
   "writePost": "Write",
   "drafts": "Drafts",
   "bookmarks": "Bookmarks",
@@ -739,8 +739,15 @@
     }
   },
   "listenNext": "Next post in the sequence",
-  "listenRecording": "Recorded narration",
-  "listenRecordingDescription": "Turn off to use your device's voice, which highlights the text as it reads.",
+  "voice": "Voice",
+  "voiceRecording": "Recording",
+  "voiceRecordingHint": "A person reading this post",
+  "voiceAuthor": "Author's voice",
+  "voiceAuthorHint": "The voice LessWrong gives each author",
+  "voiceDevice": "This device",
+  "voiceDeviceHint": "Works offline. How good it sounds depends on your device.",
+  "voiceFallback": "LessWrong's narration isn't available for this post right now",
+  "listenPreparing": "Preparing…",
   "listenFailed": "There's no sound. Check that a text-to-speech voice is installed in your device's settings.",
   "listenFollow": "Follow along",
   "sleepTimer": "Sleep timer",
@@ -942,5 +949,10 @@
   "richTextMessage": "It was written in the site’s visual editor, and has formatting that would be lost here.",
   "richTextEditOnSite": "Open the site’s editor",
   "richTextCopyUnsent": "Copy your unsent changes",
-  "richTextNotice": "Written in the site’s visual editor. Saving here stores it as Markdown."
+  "richTextNotice": "Written in the site’s visual editor. Saving here stores it as Markdown.",
+  "startFailedTitle": "LessWrong could not start",
+  "startFailedMessage": "What the app keeps on this device could not be opened. The device may be out of space.",
+  "startErase": "Erase and start over",
+  "startEraseTitle": "Erase what is on this device?",
+  "startEraseMessage": "Saved posts, reading history and anything you have not sent yet will be lost. What is on LessWrong stays there."
 }

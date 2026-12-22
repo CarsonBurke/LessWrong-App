@@ -35,6 +35,16 @@ abstract final class ApiConfig {
     'alignmentforum.org',
   };
 
+  /// The full address of something [url] refers to in content, never in the
+  /// clear. Every host in use has long since moved to TLS.
+  static String mediaUrl(String url) {
+    if (url.startsWith('//')) return 'https:$url';
+    if (url.startsWith('/')) return 'https://www.lesswrong.com$url';
+    return url.replaceFirst(_cleartext, 'https://');
+  }
+
+  static final _cleartext = RegExp('^http://', caseSensitive: false);
+
   /// The canonical web address of an in-app [location].
   static Uri webUrl(String location) => baseUri.resolve(location);
 }

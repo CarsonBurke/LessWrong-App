@@ -1022,6 +1022,7 @@ class _ReaderState extends State<_Reader> with WidgetsBindingObserver {
                   ReaderHeader(
                     post,
                     detail: detail,
+                    document: document,
                     sequenceId: widget.sequenceId,
                   ),
                 ],
