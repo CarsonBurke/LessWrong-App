@@ -105,8 +105,8 @@ abstract final class SiteLinks {
         path: '/search',
         queryParameters: {'query': ?parameters['query']},
       ).toString(),
-      ['quicktakes' || 'shortform'] => '/discuss',
-      ['allPosts' || 'allposts' || 'recentdiscussion'] => '/home',
+      ['quicktakes' || 'shortform' || 'recentdiscussion'] => '/discuss',
+      ['allPosts' || 'allposts'] => '/archive',
       ['concepts' || 'wikitags' || 'tags', ...] => '/topics',
       ['community', ...] || ['events'] => '/events',
       ['inbox'] when parameters['conversation'] != null => _location([

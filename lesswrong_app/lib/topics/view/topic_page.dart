@@ -70,7 +70,7 @@ class _TopicPageState extends State<TopicPage> {
             builder: (context, page) => [
               SliverReadableWidth(
                 sliver: SliverToBoxAdapter(
-                  child: _Introduction(page, lens: widget.lens),
+                  child: _Introduction(page, lens: widget.lens ?? page.openAt),
                 ),
               ),
               if (!page.isWikiOnly) ...[

@@ -9,6 +9,8 @@ class TagsRepository {
   final LessWrongApi _api;
   final CachedApi _cached;
 
+  /// The page called [slug]. Lenses have names of their own, by which links
+  /// know them, and lead to the page they belong to.
   Stream<Snapshot<WikiPage>> watchPage(String slug) => _cached
       .watch(
         GraphqlQuery(
@@ -17,14 +19,23 @@ query WikiPage(\$slug: String!) {
   tags(selector: { tagBySlug: { slug: \$slug } }, limit: 1) {
     results { ${WikiPage.fields} }
   }
+  multiDocuments(selector: { lensBySlug: { slug: \$slug } }, limit: 1) {
+    results { _id slug parentTag { ${WikiPage.fields} } }
+  }
 }''',
           variables: {'slug': slug},
         ),
       )
       .mapData((data) {
-        final pages = data.object('tags')?.objects('results');
-        if (pages == null || pages.isEmpty) throw const NotFoundException();
-        return WikiPage.fromJson(pages.first);
+        final page = data.object('tags')?.objects('results').firstOrNull;
+        if (page != null) return WikiPage.fromJson(page);
+        final lens = data
+            .object('multiDocuments')
+            ?.objects('results')
+            .firstOrNull;
+        final parent = lens?.object('parentTag');
+        if (parent == null) throw const NotFoundException();
+        return WikiPage.fromJson(parent, openAt: lens?.stringOrNull('slug'));
       });
 
   /// The text of one of a page's lenses, as HTML.

@@ -103,10 +103,11 @@ class WikiPage extends Equatable {
     this.parent,
     this.subTags = const [],
     this.lenses = const [],
+    this.openAt,
     this.bannerImageId,
   });
 
-  factory WikiPage.fromJson(Json json) {
+  factory WikiPage.fromJson(Json json, {String? openAt}) {
     final parent = json.object('parentTag');
     return WikiPage(
       tag: TagBrief.fromJson(json),
@@ -121,6 +122,7 @@ class WikiPage extends Equatable {
             ))
           if (!lens.boolean('deleted')) WikiLens.fromJson(lens),
       ],
+      openAt: openAt,
       bannerImageId: json.stringOrNull('bannerImageId'),
     );
   }
@@ -139,6 +141,9 @@ lenses { _id slug tabTitle tabSubtitle index deleted }
   final TagBrief? parent;
   final List<TagBrief> subTags;
   final List<WikiLens> lenses;
+
+  /// The slug of the lens that was asked for, if the page was found by that.
+  final String? openAt;
   final String? bannerImageId;
 
   @override
@@ -149,6 +154,7 @@ lenses { _id slug tabTitle tabSubtitle index deleted }
     parent,
     subTags,
     lenses,
+    openAt,
     bannerImageId,
   ];
 }
