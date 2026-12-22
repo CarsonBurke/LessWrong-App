@@ -1,0 +1,5 @@
+include: ../analysis_options.yaml
+linter:
+  rules:
+    # Markup is easier to read broken where its elements are.
+    missing_whitespace_between_adjacent_strings: false
