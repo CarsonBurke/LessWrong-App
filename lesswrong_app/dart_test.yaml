@@ -1,0 +1,7 @@
+tags:
+  live:
+    # Talks to lesswrong.com. Run with: flutter test --run-skipped -t live
+    skip: Needs the network
+  backend:
+    # Writes to a ForumMagnum on this machine. Run with tool/dev_backend/test.sh
+    skip: Needs a local ForumMagnum

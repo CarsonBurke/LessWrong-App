@@ -4,7 +4,13 @@
          the debug and profile manifests, which would leave release builds
          failing every request. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- Listening to posts with the screen off. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
     <application
+        android:enableOnBackInvokedCallback="true"
         android:label="${appName}"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
@@ -29,7 +35,72 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- Only the site's owner could have these verified, so readers
+                 opt in under "Open by default" in the app's system settings. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="https"/>
+                <data android:host="www.lesswrong.com"/>
+                <data android:host="lesswrong.com"/>
+                <!-- The site's pages that the app has: see SiteLinks. -->
+                <data android:path="/"/>
+                <data android:pathPrefix="/posts/"/>
+                <data android:pathPrefix="/s/"/>
+                <data android:pathPrefix="/g/"/>
+                <data android:pathPrefix="/users/"/>
+                <data android:pathPrefix="/w/"/>
+                <data android:pathPrefix="/tag/"/>
+                <data android:pathPrefix="/p/"/>
+                <data android:pathPrefix="/groups/"/>
+                <data android:pathPrefix="/sequences"/>
+                <data android:pathPrefix="/rationality"/>
+                <data android:pathPrefix="/codex"/>
+                <data android:pathPrefix="/hpmor"/>
+                <data android:pathPrefix="/highlights"/>
+                <data android:pathPrefix="/bestoflesswrong"/>
+                <data android:pathPrefix="/leastwrong"/>
+                <data android:pathPrefix="/library"/>
+                <data android:pathPrefix="/concepts"/>
+                <data android:pathPrefix="/wikitags"/>
+                <data android:pathPrefix="/tags"/>
+                <data android:pathPrefix="/search"/>
+                <data android:pathPrefix="/questions"/>
+                <data android:pathPrefix="/events"/>
+                <data android:pathPrefix="/community"/>
+                <data android:pathPrefix="/quicktakes"/>
+                <data android:pathPrefix="/shortform"/>
+                <data android:pathPrefix="/allPosts"/>
+                <data android:pathPrefix="/recentdiscussion"/>
+                <data android:pathPrefix="/inbox"/>
+                <data android:pathPrefix="/notifications"/>
+                <data android:pathPrefix="/bookmarks"/>
+                <data android:pathPrefix="/drafts"/>
+                <data android:pathPrefix="/newPost"/>
+                <data android:pathPrefix="/editPost"/>
+                <data android:pathPrefix="/reviewVoting"/>
+                <data android:pathPrefix="/quickReview"/>
+                <data android:pathPrefix="/manageSubscriptions"/>
+                <data android:pathPrefix="/lw/"/>
+                <data android:pathPrefix="/r/"/>
+            </intent-filter>
         </activity>
+        <service
+            android:name="com.ryanheise.audioservice.AudioService"
+            android:exported="true"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="android.media.browse.MediaBrowserService"/>
+            </intent-filter>
+        </service>
+        <receiver
+            android:name="com.ryanheise.audioservice.MediaButtonReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_BUTTON"/>
+            </intent-filter>
+        </receiver>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data
@@ -45,6 +116,20 @@
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="https"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="geo"/>
+        </intent>
+        <intent>
+            <action android:name="android.support.customtabs.action.CustomTabsService"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE"/>
         </intent>
     </queries>
 </manifest>

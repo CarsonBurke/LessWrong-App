@@ -1,0 +1,10 @@
+<!-- The compass, as the single-colour silhouette the status bar needs. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M12.00,1.00 L12.93,9.76 L16.51,7.49 L14.24,11.07 L23.00,12.00 L14.24,12.93 L16.51,16.51 L12.93,14.24 L12.00,23.00 L11.07,14.24 L7.49,16.51 L9.76,12.93 L1.00,12.00 L9.76,11.07 L7.49,7.49 L11.07,9.76 Z"/>
+</vector>
