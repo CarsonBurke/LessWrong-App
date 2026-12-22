@@ -3,6 +3,7 @@ import 'package:lesswrong_app/resource/resource.dart';
 import 'package:lesswrong_app/widgets/app_error_view.dart';
 import 'package:lesswrong_app/widgets/branded_progress_indicator.dart';
 import 'package:lesswrong_app/widgets/refresh_view.dart';
+import 'package:lesswrong_app/widgets/sliver_steady_box.dart';
 import 'package:lesswrong_app/widgets/stale_notice.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -45,14 +46,15 @@ class ResourceView<T> extends StatelessWidget {
                       : AppErrorView(error: error, onRetry: cubit.load),
                 )
               else ...[
-                if (error != null)
-                  SliverToBoxAdapter(
-                    child: StaleNotice(
-                      error: error,
-                      cachedAt: state.cachedAt,
-                      onRetry: cubit.load,
-                    ),
-                  ),
+                SliverSteadyBox(
+                  child: error == null
+                      ? null
+                      : StaleNotice(
+                          error: error,
+                          cachedAt: state.cachedAt,
+                          onRetry: cubit.load,
+                        ),
+                ),
                 ...builder(context, data),
               ],
             ],

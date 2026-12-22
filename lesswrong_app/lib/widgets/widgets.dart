@@ -16,6 +16,8 @@ export 'resource_view.dart';
 export 'retry_when_online.dart';
 export 'scrolled_title.dart';
 export 'section_header.dart';
+export 'sideways_scroll.dart';
 export 'skeleton.dart';
+export 'sliver_steady_box.dart';
 export 'sort_menu.dart';
 export 'stale_notice.dart';

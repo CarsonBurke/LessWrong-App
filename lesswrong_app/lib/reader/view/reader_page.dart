@@ -228,6 +228,9 @@ class _ReaderState extends State<_Reader> with WidgetsBindingObserver {
   /// Lead back to where links within the post were followed from.
   final List<VoidCallback> _returns = [];
 
+  /// How far the reader has scrolled since following the last of those links.
+  double _sinceFollowing = 0;
+
   Post? get _post => context.read<ResourceCubit<PostDetail>>().state.data?.post;
 
   @override
@@ -466,6 +469,13 @@ class _ReaderState extends State<_Reader> with WidgetsBindingObserver {
   void _onTravel(ScrollUpdateNotification notification) {
     final delta = notification.scrollDelta ?? 0;
     if (_scroll.position.userScrollDirection == ScrollDirection.idle) return;
+    _sinceFollowing += delta;
+    if (_returns.isNotEmpty &&
+        _sinceFollowing.abs() > notification.metrics.viewportDimension * 2) {
+      // They went there to read on, not just to look something up. Going back
+      // now would lose their place rather than find it.
+      setState(_returns.clear);
+    }
     if (delta.sign != _travel.sign) _travel = 0;
     _travel += delta;
     if (_travel < -_barTravel) {
@@ -563,7 +573,10 @@ class _ReaderState extends State<_Reader> with WidgetsBindingObserver {
   bool _follow(bool Function() move) {
     final goBack = _wayBack();
     final hasMoved = move();
-    if (hasMoved) setState(() => _returns.add(goBack));
+    if (hasMoved) {
+      _sinceFollowing = 0;
+      setState(() => _returns.add(goBack));
+    }
     return hasMoved;
   }
 
@@ -596,6 +609,7 @@ class _ReaderState extends State<_Reader> with WidgetsBindingObserver {
     if (_find != null) return _stopFind();
     if (_returns.isEmpty) return;
     final goBack = _returns.removeLast();
+    _sinceFollowing = 0;
     setState(goBack);
   }
 
@@ -1109,7 +1123,7 @@ class _ReaderState extends State<_Reader> with WidgetsBindingObserver {
       controller: _scroll,
       physics: const AlwaysScrollableScrollPhysics(),
       slivers: [
-        SliverToBoxAdapter(
+        SliverSteadyBox(
           child: ReadableWidth(
             child: Padding(
               padding: const EdgeInsets.only(top: kToolbarHeight),
@@ -1183,7 +1197,7 @@ class _ReaderState extends State<_Reader> with WidgetsBindingObserver {
             ),
           ),
         ],
-        SliverToBoxAdapter(
+        SliverSteadyBox(
           key: _commentsKey,
           child: ReadableWidth(
             child: SelectionContainer.disabled(

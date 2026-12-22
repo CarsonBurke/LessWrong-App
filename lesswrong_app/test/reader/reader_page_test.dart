@@ -115,6 +115,18 @@ void main() {
     await tester.stopApp();
   });
 
+  testWidgets('back leaves once one has read on from a link', (tester) async {
+    await openPost(tester);
+    await tester.tapOnText(find.textRange.ofSubstring('the far part'));
+    await tester.settle();
+    for (var screen = 0; screen < 5; screen++) {
+      await drag(tester, -440);
+    }
+    await back(tester);
+    expect(find.byType(ReaderBottomBar), findsNothing);
+    await tester.stopApp();
+  });
+
   testWidgets('back lets go of the selection first', (tester) async {
     await openPost(tester);
     await drag(tester, -200);
