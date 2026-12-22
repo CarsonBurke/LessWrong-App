@@ -43,11 +43,16 @@ class _SignInPageState extends State<SignInPage> {
       );
       TextInput.finishAutofillContext();
       _leave();
-    } on ApiException catch (error) {
+    } on Object catch (error) {
       if (!mounted) return;
+      final l10n = context.l10n;
       setState(() {
         _isBusy = false;
-        _error = error.localizedMessage(context.l10n);
+        _error = switch (error) {
+          ApiException() => error.localizedMessage(l10n),
+          // The device would not keep the session.
+          _ => l10n.errorUnknown,
+        };
       });
     }
   }

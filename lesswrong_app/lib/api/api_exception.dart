@@ -16,7 +16,11 @@ sealed class ApiException implements Exception {
 
 /// The request never got an answer: offline, DNS failure, timeout.
 final class NetworkException extends ApiException {
-  const NetworkException(super.message);
+  const NetworkException(super.message, {this.mayHaveArrived = false});
+
+  /// Something was to be changed, and it may have been: only the answer is
+  /// known to be missing.
+  final bool mayHaveArrived;
 }
 
 /// The server answered with a non-200 status.

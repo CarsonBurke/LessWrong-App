@@ -56,10 +56,15 @@ class _WebSignInPageState extends State<WebSignInPage> {
     try {
       await context.read<AuthCubit>().signInWithToken(token);
       if (mounted) Navigator.pop(context, true);
-    } on ApiException catch (error) {
+    } on Object catch (error) {
       if (!mounted) return;
       setState(() => _isAdopting = false);
-      context.showFailure(error);
+      if (error is ApiException) {
+        context.showFailure(error);
+      } else {
+        // The device would not keep the session.
+        context.showMessage(context.l10n.errorUnknown);
+      }
     }
   }
 

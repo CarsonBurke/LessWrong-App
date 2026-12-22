@@ -48,7 +48,7 @@ class CachedApi {
   /// lets a page keep showing it.
   Stream<Snapshot<Json>> watch(GraphqlQuery query) async* {
     final account = _api.token;
-    final response = _api.query(query.document, variables: query.variables);
+    final response = _api.read(query.document, variables: query.variables);
     // Until it is awaited below, a failure would count as unhandled.
     unawaited(response.then((_) {}, onError: (_) {}));
 
@@ -57,22 +57,34 @@ class CachedApi {
       yield Snapshot(cached.json, cachedAt: cached.fetchedAt);
     }
 
-    final json = await response;
-    yield Snapshot(json);
-    await _store(query, json, account);
+    final answer = await response;
+    yield Snapshot(answer.data);
+    await _store(query, answer, account);
   }
 
   /// Asks the server, storing the response for later.
   Future<Json> fetch(GraphqlQuery query) async {
     final account = _api.token;
-    final json = await _api.query(query.document, variables: query.variables);
-    await _store(query, json, account);
-    return json;
+    final answer = await _api.read(query.document, variables: query.variables);
+    await _store(query, answer, account);
+    return answer.data;
   }
 
   /// Unless the [account] that asked has signed out since: the cache was
   /// emptied then, and should stay that way.
-  Future<void> _store(GraphqlQuery query, Json json, String? account) async {
-    if (_api.token == account) await _cache.write(query.cacheKey, json);
+  ///
+  /// An answer with gaps in it never takes the place of an earlier one, which
+  /// may be all there is to read offline.
+  Future<void> _store(
+    GraphqlQuery query,
+    ApiAnswer answer,
+    String? account,
+  ) async {
+    if (_api.token != account) return;
+    await _cache.write(
+      query.cacheKey,
+      answer.data,
+      replace: !answer.isPartial,
+    );
   }
 }

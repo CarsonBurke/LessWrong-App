@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -16,6 +17,40 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../support/test_database.dart';
 
 class _MockWebSession extends Mock implements WebSession {}
+
+/// Holds a key that came from another device's backup, and is of no use here.
+class _RestoredStorage extends Fake implements FlutterSecureStorage {
+  bool isUsable = false;
+  String? token;
+
+  @override
+  Future<String?> read({
+    required String key,
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async =>
+      isUsable ? token : throw PlatformException(code: 'BadPaddingException');
+
+  @override
+  Future<void> write({
+    required String key,
+    required String? value,
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async {
+    isUsable |= aOptions?.toMap()['resetOnError'] == 'true';
+    if (!isUsable) throw PlatformException(code: 'BadPaddingException');
+    token = value;
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -35,6 +70,7 @@ void main() {
   /// Holds back answers about the account until completed.
   Completer<void>? hold;
   late bool isAccepting;
+  late String resetOutcome;
   late bool isFailing;
 
   setUp(() async {
@@ -44,6 +80,7 @@ void main() {
     cookies = [];
     hold = null;
     isAccepting = false;
+    resetOutcome = 'Successfully sent password reset email';
     isFailing = false;
     FlutterSecureStorage.setMockInitialValues({});
     SharedPreferences.setMockInitialValues({});
@@ -67,6 +104,10 @@ void main() {
             'data': {
               'logout': {'token': null},
             },
+          };
+        } else if (query.contains('mutation ResetPassword')) {
+          answer = {
+            'data': {'resetPassword': resetOutcome},
           };
         } else if (query.contains('mutation') && isAccepting) {
           answer = {
@@ -124,6 +165,32 @@ void main() {
     expect(api.token, 'secret');
   });
 
+  test('signs in on a device restored from a backup', () async {
+    final storage = _RestoredStorage();
+    final webSession = _MockWebSession();
+    when(webSession.clear).thenAnswer((_) async {});
+    auth = AuthRepository(
+      api: api,
+      cache: cache,
+      secureStorage: storage,
+      preferences: preferences,
+      webSession: webSession,
+    );
+    expect(await auth.restore(), isNull);
+    await auth.signIn('me', 'password');
+    expect((await auth.restore())!.id, 'me');
+    expect(storage.token, 'secret');
+  });
+
+  test('says so when no link for a new password was sent', () async {
+    await cubit.requestPasswordReset('me@example.com');
+    resetOutcome = 'Failed to send password reset email.';
+    await expectLater(
+      cubit.requestPasswordReset('me@example.com'),
+      throwsA(isA<RequestRejectedException>()),
+    );
+  });
+
   test('signing out leaves nothing private on the device', () async {
     await cubit.signIn('me', 'password');
     await cache.write('inbox', {'private': true});
@@ -169,6 +236,7 @@ void main() {
   test('ends the session on the server too', () async {
     await cubit.signIn('me', 'password');
     await cubit.signOut();
+    await pumpEventQueue();
     expect(cookies, ['loginToken=secret']);
   });
 
@@ -192,6 +260,24 @@ void main() {
     await another;
     expect(cubit.state.isSignedIn, isFalse);
     expect(preferences.getKeys(), isEmpty);
+  });
+
+  test('an old session that ended does not end the new one', () async {
+    await cubit.signIn('me', 'password');
+    hold = Completer();
+    final ended = account;
+    account = null;
+    final refresh = cubit.refresh();
+    await pumpEventQueue();
+    final answering = hold!;
+    hold = null;
+    account = ended;
+    await cubit.signOut();
+    await cubit.signIn('me', 'password');
+    answering.complete();
+    await refresh;
+    expect(cubit.state.isSignedIn, isTrue);
+    expect(api.token, 'secret');
   });
 
   test('undoes a setting the server refuses', () async {

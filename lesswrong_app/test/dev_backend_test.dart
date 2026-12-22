@@ -417,7 +417,7 @@ mutation CreateTag($data: CreateTagDataInput!) {
 
   test('signing out ends the session', () async {
     final session = await _Client.signIn('bob', 'correct-horse-2');
-    await session.api.signOut();
+    await session.api.signOut(session.api.token!);
     final data = await session.api.query(
       '{ __typename currentUser { _id } }',
     );

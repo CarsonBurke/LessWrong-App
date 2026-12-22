@@ -31,20 +31,29 @@ class AuthCubit extends Cubit<AuthState> {
   final AuthRepository _auth;
   final UsersRepository _users;
 
+  /// Counts who came and went, as the same person may do both.
+  int _sessions = 0;
+
   /// Settings changed here that the server has yet to confirm.
   int _changesUnderWay = 0;
 
   /// Throws an [ApiException] if the credentials are refused.
   Future<void> signIn(String login, String password) async =>
-      emit(AuthState.signedIn(await _auth.signIn(login, password)));
+      _start(await _auth.signIn(login, password));
 
   Future<void> signInWithToken(String token) async =>
-      emit(AuthState.signedIn(await _auth.adoptToken(token)));
+      _start(await _auth.adoptToken(token));
+
+  void _start(CurrentUser user) {
+    _sessions++;
+    emit(AuthState.signedIn(user));
+  }
 
   Future<void> requestPasswordReset(String email) =>
       _auth.requestPasswordReset(email);
 
   Future<void> signOut() async {
+    _sessions++;
     await _auth.signOut();
     emit(const AuthState.signedOut());
   }
@@ -54,11 +63,17 @@ class AuthCubit extends Cubit<AuthState> {
   Future<void> refresh() async {
     final before = state.user;
     if (before == null) return;
+    final session = _sessions;
     try {
       final user = await _auth.fetchCurrentUser();
       // Somebody else signed in, or a setting was changed, while this was on
       // its way. What it says is no longer true.
-      if (isClosed || state.user != before || _changesUnderWay > 0) return;
+      if (isClosed ||
+          session != _sessions ||
+          state.user != before ||
+          _changesUnderWay > 0) {
+        return;
+      }
       if (user == null) {
         await _auth.forget();
         emit(const AuthState.signedOut());

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
@@ -93,11 +94,11 @@ mutation SignIn($login: String, $password: String) {
     final CurrentUser user;
     try {
       user = await fetchCurrentUser() ?? (throw const NotSignedInException());
-    } on ApiException {
+      await _storeToken(token);
+    } on Object {
       _api.token = previous;
       rethrow;
     }
-    await _storeToken(token);
     await remember(user);
     await _cache.clear();
     return user;
@@ -107,9 +108,15 @@ mutation SignIn($login: String, $password: String) {
     try {
       await _secureStorage.write(key: _tokenKey, value: token);
     } on PlatformException {
-      // The key it would be encrypted with is damaged.
-      await _secureStorage.deleteAll();
-      await _secureStorage.write(key: _tokenKey, value: token);
+      // The key it would be encrypted with is damaged, or was left behind on
+      // another device. There is a new session to keep now, so the storage may
+      // start over.
+      await _secureStorage.write(
+        key: _tokenKey,
+        value: token,
+        // Unlike those of [secureStorage], these reset it on error.
+        aOptions: AndroidOptions.defaultOptions,
+      );
     }
   }
 
@@ -130,21 +137,32 @@ mutation SignIn($login: String, $password: String) {
 
   /// Emails a link for choosing a new password. Also how someone who signed up
   /// through Google or GitHub gets a password in the first place.
-  Future<void> requestPasswordReset(String email) => _api.mutate(
-    r'mutation ResetPassword($email: String) { resetPassword(email: $email) }',
-    variables: {'email': email},
-    requiresSignIn: false,
-  );
+  Future<void> requestPasswordReset(String email) async {
+    final data = await _api.mutate(
+      r'''
+mutation ResetPassword($email: String) { resetPassword(email: $email) }''',
+      variables: {'email': email},
+      requiresSignIn: false,
+    );
+    // The site has only words for how it went.
+    final outcome = data.stringOrNull('resetPassword') ?? '';
+    if (outcome.startsWith('Failed')) throw RequestRejectedException(outcome);
+  }
 
-  /// Ends the session. The device forgets it even if the server cannot be
-  /// told.
+  /// Ends the session. The device forgets it first, and does so even if the
+  /// server cannot be told.
   Future<void> signOut() async {
+    final token = _api.token;
+    await forget();
+    if (token != null) unawaited(_endSession(token));
+  }
+
+  Future<void> _endSession(String token) async {
     try {
-      await _api.signOut();
+      await _api.signOut(token);
     } on ApiException {
       // Offline, or the session had already expired.
     }
-    await forget();
   }
 
   Future<void> forget() async {

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -64,14 +65,77 @@ void main() {
     expect(requests, isEmpty);
   });
 
+  test('says when a change may have been made after all', () async {
+    api.token = 'token';
+    Future<NetworkException> failure(Exception reason) async {
+      respond = (_) => throw reason;
+      try {
+        await api.mutate('mutation { a }');
+      } on NetworkException catch (error) {
+        return error;
+      }
+      throw StateError('It worked');
+    }
+
+    expect(
+      (await failure(TimeoutException('slow'))).mayHaveArrived,
+      isTrue,
+    );
+    expect(
+      (await failure(
+        const SocketException('Software caused connection abort'),
+      )).mayHaveArrived,
+      isTrue,
+    );
+    expect(
+      (await failure(
+        const SocketException("Failed host lookup: 'www.lesswrong.com'"),
+      )).mayHaveArrived,
+      isFalse,
+    );
+    respond = (_) => throw TimeoutException('slow');
+    for (final harmless in [
+      () => api.query('{ a }'),
+      () => api.mutate('mutation { login }', requiresSignIn: false),
+    ]) {
+      await expectLater(
+        harmless(),
+        throwsA(
+          isA<NetworkException>().having(
+            (error) => error.mayHaveArrived,
+            'mayHaveArrived',
+            isFalse,
+          ),
+        ),
+      );
+    }
+  });
+
   test('prefers partial data over its errors', () async {
     respond = (_) => json({
-      'data': {'a': 1, 'b': null},
+      'data': {
+        'a': {'b': 1, 'c': null},
+      },
       'errors': [
-        {'message': 'b failed'},
+        {'message': 'c failed'},
       ],
     });
-    expect((await api.query('{ a b }'))['a'], 1);
+    final answer = await api.read('{ a { b c } }');
+    expect(answer.data.object('a')!['b'], 1);
+    expect(answer.isPartial, isTrue);
+  });
+
+  test('does not pass a failure off as there being nothing', () async {
+    respond = (_) => json({
+      'data': {'comments': <Object>[], 'answers': null},
+      'errors': [
+        {'message': 'answers failed'},
+      ],
+    });
+    await expectLater(
+      api.query('{ comments answers }'),
+      throwsA(isA<RequestRejectedException>()),
+    );
   });
 
   test('explains failures', () async {

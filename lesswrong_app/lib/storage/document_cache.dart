@@ -21,6 +21,9 @@ class DocumentCache {
   final Database _db;
   final int maxBytes;
 
+  /// How often the cache was emptied.
+  int _clearings = 0;
+
   Future<CachedDocument?> read(String key) async {
     final rows = await _db.query(
       'documents',
@@ -61,8 +64,12 @@ class DocumentCache {
     }
   }
 
-  Future<void> write(String key, Json json) async {
+  /// Stores [json], over an earlier copy unless told not to [replace] it.
+  Future<void> write(String key, Json json, {bool replace = true}) async {
+    final clearings = _clearings;
     final source = await _encode(json);
+    // It belonged to what was cleared away in the meantime.
+    if (clearings != _clearings) return;
     final now = DateTime.now().millisecondsSinceEpoch;
     await _db.rawInsert(
       '''
@@ -71,8 +78,9 @@ class DocumentCache {
       ON CONFLICT (key) DO UPDATE SET
         json = excluded.json, size = excluded.size,
         fetched_at = excluded.fetched_at, used_at = excluded.used_at
+        WHERE ?
       ''',
-      [key, source, source.length, now, now],
+      [key, source, source.length, now, now, if (replace) 1 else 0],
     );
   }
 
@@ -106,7 +114,10 @@ class DocumentCache {
 
   /// Forgets everything that is not part of a saved post. Called whenever the
   /// account changes, since responses depend on who asked.
-  Future<void> clear() => _db.delete('documents', where: 'pinned = 0');
+  Future<void> clear() {
+    _clearings++;
+    return _db.delete('documents', where: 'pinned = 0');
+  }
 
   Future<int> size() async =>
       Sqflite.firstIntValue(

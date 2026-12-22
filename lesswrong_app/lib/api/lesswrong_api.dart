@@ -1,11 +1,15 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:isolate';
 
 import 'package:http/http.dart' as http;
 import 'package:lesswrong_app/api/api_config.dart';
 import 'package:lesswrong_app/api/api_exception.dart';
 import 'package:lesswrong_app/api/json.dart';
+
+/// What the server said, and whether it failed to say all of it.
+typedef ApiAnswer = ({Json data, bool isPartial});
 
 /// Transport for LessWrong's public GraphQL and search endpoints.
 ///
@@ -31,13 +35,29 @@ class LessWrongApi {
   /// Runs a read-only [document] and returns its `data` object.
   ///
   /// Reads are retried once on a dropped connection, since they are safe to
-  /// repeat. Part of an answer is taken over none, unless [isAllOrNothing].
+  /// repeat. An answer with gaps in it is taken over none, unless
+  /// [isAllOrNothing].
   Future<Json> query(
     String document, {
     Map<String, Object?> variables = const {},
     bool isAllOrNothing = false,
   }) async {
-    Future<Json> attempt() =>
+    final answer = await read(
+      document,
+      variables: variables,
+      isAllOrNothing: isAllOrNothing,
+    );
+    return answer.data;
+  }
+
+  /// Like [query], but says whether the server left something out because it
+  /// failed.
+  Future<ApiAnswer> read(
+    String document, {
+    Map<String, Object?> variables = const {},
+    bool isAllOrNothing = false,
+  }) async {
+    Future<ApiAnswer> attempt() =>
         _execute(document, variables, isAllOrNothing: isAllOrNothing);
     try {
       return await attempt();
@@ -52,14 +72,20 @@ class LessWrongApi {
     String document, {
     Map<String, Object?> variables = const {},
     bool requiresSignIn = true,
-  }) {
+  }) async {
     if (requiresSignIn && !isSignedIn) throw const NotSignedInException();
-    return _execute(document, variables);
+    final answer = await _execute(
+      document,
+      variables,
+      // Signing in can be tried again without a second thought.
+      isChange: requiresSignIn,
+    );
+    return answer.data;
   }
 
-  /// Ends the session on the server, which looks for it in a cookie here and
-  /// not where every other request has it.
-  Future<void> signOut() => _execute(
+  /// Ends the session of [token] on the server, which looks for it in a cookie
+  /// here and not where every other request has it.
+  Future<void> signOut(String token) => _execute(
     'mutation SignOut { logout { token } }',
     const {},
     headers: {'Cookie': 'loginToken=$token'},
@@ -76,16 +102,19 @@ class LessWrongApi {
 
   void close() => _client.close();
 
-  Future<Json> _execute(
+  Future<ApiAnswer> _execute(
     String document,
     Map<String, Object?> variables, {
     bool isAllOrNothing = false,
+    bool isChange = false,
     Map<String, String> headers = const {},
   }) async {
-    final decoded = await _post(ApiConfig.graphql, {
-      'query': document,
-      'variables': variables,
-    }, headers: headers);
+    final decoded = await _post(
+      ApiConfig.graphql,
+      {'query': document, 'variables': variables},
+      headers: headers,
+      isChange: isChange,
+    );
     if (decoded is! Map) {
       throw const MalformedResponseException('Expected a JSON object');
     }
@@ -94,22 +123,24 @@ class LessWrongApi {
     final errors = envelope.objects('errors');
 
     // GraphQL can return partial data alongside errors, e.g. one hidden post
-    // in a feed. Prefer what we got; only fail when nothing usable came back.
+    // in a feed. Prefer what we got, but not without all of what was asked
+    // for: a post's comments missing altogether would look like there are none.
     final hasData =
         !isAllOrNothing &&
         data != null &&
-        data.values.any((value) => value != null);
+        data.values.every((value) => value != null);
     if (errors.isNotEmpty && !hasData) throw _rejection(errors.first);
     if (data == null) {
       throw const MalformedResponseException('Response had no data');
     }
-    return data;
+    return (data: data, isPartial: errors.isNotEmpty);
   }
 
   Future<Object?> _post(
     Uri uri,
     Object body, {
     Map<String, String> headers = const {},
+    bool isChange = false,
   }) async {
     final http.Response response;
     try {
@@ -129,7 +160,10 @@ class LessWrongApi {
           )
           .timeout(_timeout);
     } on Exception catch (error) {
-      throw NetworkException('$error');
+      throw NetworkException(
+        '$error',
+        mayHaveArrived: isChange && !_isUnsent(error),
+      );
     }
 
     final status = response.statusCode;
@@ -157,6 +191,16 @@ class LessWrongApi {
       throw MalformedResponseException(error.message);
     }
   }
+
+  /// Whether there was no connection to send anything over. When in doubt,
+  /// there may have been.
+  static bool _isUnsent(Exception error) =>
+      error is SocketException &&
+      const [
+        'Failed host lookup',
+        'Connection failed',
+        'Connection refused',
+      ].any(error.message.startsWith);
 
   ApiException _rejection(Json error) {
     final raw = error.string('message');

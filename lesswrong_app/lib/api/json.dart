@@ -1,4 +1,6 @@
-/// Small, total helpers for reading loosely typed API JSON.
+import 'package:lesswrong_app/api/api_exception.dart';
+
+/// Small helpers for reading loosely typed API JSON.
 ///
 /// The GraphQL schema types scores and counts as `Float`, so integers can
 /// arrive as `12` or `12.0`; these helpers absorb that.
@@ -36,6 +38,10 @@ extension JsonReader on Json {
     final value = this[key];
     return value is Map ? value.cast<String, dynamic>() : null;
   }
+
+  /// The object at [key], which the server promised to return.
+  Json requiredObject(String key) =>
+      object(key) ?? (throw MalformedResponseException('No $key'));
 
   /// The objects in the list at [key], skipping nulls: LessWrong returns null
   /// entries for documents the viewer may not see.
