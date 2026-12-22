@@ -40,7 +40,9 @@ class ChoiceBar<T> extends StatefulWidget {
 }
 
 class _ChoiceBarState<T> extends State<ChoiceBar<T>> {
-  final GlobalKey _selected = GlobalKey();
+  /// One for each option, rather than one for whichever is chosen: that would
+  /// replace the chip just tapped, and screen readers would lose their place.
+  final Map<T, GlobalKey> _chips = {};
 
   @override
   void initState() {
@@ -60,7 +62,7 @@ class _ChoiceBarState<T> extends State<ChoiceBar<T>> {
   /// allow, so that one sees there is more on either side.
   void _show(Duration duration) =>
       SchedulerBinding.instance.addPostFrameCallback((_) {
-        final chip = _selected.currentContext;
+        final chip = _chips[widget.selected]?.currentContext;
         if (chip == null) return;
         // Only this bar: the page it is on should stay where it is.
         Scrollable.of(chip).position.ensureVisible(
@@ -81,7 +83,7 @@ class _ChoiceBarState<T> extends State<ChoiceBar<T>> {
         children: [
           for (final (index, option) in widget.options.indexed)
             Padding(
-              key: option == widget.selected ? _selected : null,
+              key: _chips.putIfAbsent(option, GlobalKey.new),
               padding: EdgeInsets.only(left: index == 0 ? 0 : AppSpacing.sm),
               child: ChoiceChip(
                 showCheckmark: widget.showCheckmark,
