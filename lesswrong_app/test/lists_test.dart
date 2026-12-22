@@ -88,6 +88,26 @@ void main() {
     await tester.stopApp();
   });
 
+  testWidgets('folded comments keep their spoilers', (tester) async {
+    usePhone(tester);
+    await tester.startApp(
+      FakeSite(
+        overrides: {
+          'Revision.html':
+              '<div class="spoilers"><p>The butler did it</p></div>',
+        },
+      ),
+    );
+    await tester.go('/comments/$_post');
+    final header = find.byType(CommentMeta).first;
+    await tester.tapAt(tester.getTopLeft(header) + const Offset(300, 8));
+    await tester.settle();
+    expect(find.byType(CommentFooter), findsNothing);
+    expect(find.textContaining('butler'), findsNothing);
+    expect(find.text('Spoiler'), findsWidgets);
+    await tester.stopApp();
+  });
+
   testWidgets('the buttons of a nested comment stay on one line', (
     tester,
   ) async {

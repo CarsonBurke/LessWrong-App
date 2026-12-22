@@ -6,6 +6,7 @@ import 'package:lesswrong_app/comment/cubit/comment_thread_cubit.dart';
 import 'package:lesswrong_app/comment/widgets/comment_body.dart';
 import 'package:lesswrong_app/comment/widgets/comment_meta.dart';
 import 'package:lesswrong_app/content/content_parser.dart';
+import 'package:lesswrong_app/content/model/content_document.dart';
 import 'package:lesswrong_app/injection.dart';
 import 'package:lesswrong_app/l10n/l10n.dart';
 import 'package:lesswrong_app/models/models.dart';
@@ -216,7 +217,7 @@ class _Header extends StatelessWidget {
               ),
               if (entry.isCollapsed && !entry.comment.isDeleted)
                 Text(
-                  _beginningOf(entry.comment),
+                  _beginningOf(entry.comment, l10n),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodySmall,
@@ -230,15 +231,11 @@ class _Header extends StatelessWidget {
 
   /// Enough of a comment to fill a line. It was parsed to be shown in full,
   /// or will be.
-  static String _beginningOf(Comment comment) {
-    final text = StringBuffer();
-    for (final (:flow, block: _)
-        in getIt<ContentCache>().parse(comment.html).flows) {
-      if (text.length > 160) break;
-      text.write('${flow.plainText} ');
-    }
-    // A formula leaves a placeholder.
-    return '$text'.replaceAll('\uFFFC', '').trim();
+  static String _beginningOf(Comment comment, AppLocalizations l10n) {
+    final document = getIt<ContentCache>().parse(comment.html);
+    final text = beginningOf(document, length: 160);
+    final isSpoiler = document.blocks.any((block) => block is SpoilerBlock);
+    return text.isEmpty && isSpoiler ? l10n.formatSpoiler : text;
   }
 }
 

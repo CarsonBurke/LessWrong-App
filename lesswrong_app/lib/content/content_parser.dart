@@ -1043,6 +1043,39 @@ class _Parser {
   }
 }
 
+/// The text at the start of [document], up to about [length] characters. What
+/// readers have to ask for, such as a spoiler, is left out.
+String beginningOf(ContentDocument document, {required int length}) {
+  final text = StringBuffer();
+  for (final flow in document.blocks.expand(_openFlowsIn)) {
+    if (text.length > length) break;
+    text.write('${flow.plainText} ');
+  }
+  // A formula leaves a placeholder.
+  return '$text'.replaceAll('\uFFFC', '').trim();
+}
+
+/// The flows within [block] that can be read without opening anything.
+Iterable<TextFlow> _openFlowsIn(ContentBlock block) => switch (block) {
+  SpoilerBlock() => const [],
+  DetailsBlock(:final title, isOpen: false) => [title],
+  DetailsBlock(:final title, :final children) => [
+    title,
+    ...children.expand(_openFlowsIn),
+  ],
+  ListBlock(:final items) => items.expand(
+    (item) => item.expand(_openFlowsIn),
+  ),
+  QuoteBlock(:final children) ||
+  ModelTextBlock(:final children) ||
+  DialogueBlock(:final children) => children.expand(_openFlowsIn),
+  TableBlock(:final rows) =>
+    rows
+        .expand((row) => row)
+        .expand((cell) => cell.children.expand(_openFlowsIn)),
+  _ => flowsIn(block),
+};
+
 /// Every flow within [block], in reading order.
 Iterable<TextFlow> flowsIn(ContentBlock block) sync* {
   switch (block) {
